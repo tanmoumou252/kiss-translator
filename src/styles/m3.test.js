@@ -60,6 +60,17 @@ describe("M3 brand colors", () => {
     );
     expect(resolveM3ThemeMode("auto", true)).toBe("dark");
   });
+
+  test("semantic green highlight token has light and dark overrides", () => {
+    // 宿主源/选区高亮语义绿登记为 --kt-hl：浅/深两档均须定义且值与 6 处
+    // fallback 同色，防止登记值与消费端分叉；组件侧恒以 var(--kt-hl, fallback) 消费。
+    const light = createM3CssVariables(resolveM3Colors("light"));
+    const dark = createM3CssVariables(resolveM3Colors("dark"));
+    for (const vars of [light, dark]) {
+      expect(vars["--kt-hl"]).toMatch(/^#[0-9A-Fa-f]{6}$/);
+      expect(vars["--kt-hl"].toLowerCase()).toBe("#00c853");
+    }
+  });
 });
 
 describe("M3 global motion", () => {

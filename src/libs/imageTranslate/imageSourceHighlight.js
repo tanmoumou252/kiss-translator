@@ -17,8 +17,10 @@ export class ImageSourceHighlight {
     el.className = "kt-image-source-highlight notranslate";
     el.style.cssText = `
       position: absolute;
-      border: 2px solid #00c853;
-      box-shadow: 0 0 0 2px rgba(0, 200, 83, 0.2);
+      /* 高亮环挂宿主 document.body，kt token 作用域不可达，消费 --kt-hl 并以
+         宿主固定可见绿作 fallback；光环为同源语义绿半透明档，经 color-mix 派生。 */
+      border: 2px solid var(--kt-hl, #00c853);
+      box-shadow: 0 0 0 2px color-mix(in srgb, var(--kt-hl, #00c853) 20%, transparent);
       border-radius: 4px;
       z-index: 2147483636;
       pointer-events: none;
