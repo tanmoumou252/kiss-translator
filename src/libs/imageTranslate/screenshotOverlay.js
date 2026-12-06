@@ -736,10 +736,10 @@ export class ScreenshotOverlay {
       top: ${sel.y}px;
       width: ${sel.w}px;
       height: ${sel.h}px;
-      /* semantic-green-exempt: 高亮元素挂宿主页面 document.body，kt 令牌作用域不可达；语义绿为选区成功域固定语义色。 */
-      border: 2px dashed #00c853;
-      /* semantic-green-exempt: 同上豁免域的伴生底色，保留字面量。 */
-      background: rgba(0, 200, 83, 0.08);
+      /* 选区高亮挂宿主 document.body，kt token 作用域不可达，消费 --kt-hl 并以
+         宿主固定可见绿作 fallback；底色为同源语义绿半透明档，经 color-mix 派生。 */
+      border: 2px dashed var(--kt-hl, #00c853);
+      background: color-mix(in srgb, var(--kt-hl, #00c853) 8%, transparent);
       box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.6);
       z-index: 2147483640;
       pointer-events: none;
@@ -1013,8 +1013,8 @@ export class ScreenshotOverlay {
               top: "var(--kt-selection-y)",
               width: "var(--kt-selection-width)",
               height: "var(--kt-selection-height)",
-              // semantic-green-exempt: 高亮元素挂宿主页面 document.body，kt 令牌作用域不可达；语义绿保留字面量。
-              border: "2px solid #00c853",
+              // 选区高亮挂宿主 document.body，kt token 作用域不可达，消费 --kt-hl 并回退宿主固定可见绿。
+              border: "2px solid var(--kt-hl, #00c853)",
               cursor: this.#busy ? "default" : "move",
               boxSizing: "border-box",
             }}
@@ -1061,10 +1061,13 @@ export class ScreenshotOverlay {
                   top: this.#coarsePointer ? 18 : 0,
                   width: 8,
                   height: 8,
-                  // semantic-green-exempt: 同上豁免域的伴生底色，保留字面量。
+                  // 中性白色手柄底色，非语义绿。
                   backgroundColor: "#ffffff",
-                  // semantic-green-exempt: 手柄挂宿主页面 document.body，同上豁免域，保留字面量。
-                  border: "2px solid #00c853",
+                  // 缩放手柄挂宿主 document.body，消费同一 --kt-hl 并回退宿主固定可见绿。
+                  // 边框形态拆写：jsdom 不保留含 var() 的 border 简写，拆写兼容既有触控锁。
+                  borderWidth: 2,
+                  borderStyle: "solid",
+                  borderColor: "var(--kt-hl, #00c853)",
                   borderRadius: 2,
                   pointerEvents: "none",
                 }}
