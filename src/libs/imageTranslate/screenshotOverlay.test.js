@@ -171,8 +171,12 @@ describe("ScreenshotOverlay", () => {
       expect(handle.style.backgroundColor).toBe("");
       expect(handle.style.border).toBe("");
       const dot = handle.firstElementChild;
-      expect(dot.style.backgroundColor).not.toBe("");
-      expect(dot.style.border).not.toBe("");
+      // jsdom/cssstyle 把 #ffffff 归一为 rgb(255, 255, 255)，按白色语义断言。
+      expect(dot.style.backgroundColor).toBe("rgb(255, 255, 255)");
+      // jsdom/cssstyle 对含 var() 的 borderColor 整条丢弃（style 与 cssText 均不可见），
+      // 此处只锁保留下来的 2px 实线形态；token 消费由 semanticGreenTripwire 的
+      // 源码级声明锁钉死，避免浅断言对颜色/形态改动失明。
+      expect(dot.style.border).toBe("2px solid");
     } finally {
       window.matchMedia = previous;
     }
