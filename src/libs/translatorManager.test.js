@@ -1,5 +1,3 @@
-import { MSG_TRANSLATE_IMAGE } from "../config/msg";
-
 const mockTranslatorInstances = [];
 const mockTranslatorArgs = [];
 const mockTransboxInstances = [];
@@ -7,7 +5,6 @@ const mockTransboxArgs = [];
 const mockInputTranslatorInstances = [];
 const mockPopupInstances = [];
 const mockFabInstances = [];
-const mockImageTranslateInstances = [];
 const mockPopupDocumentIdentity = jest.fn();
 const activeManagers = [];
 
@@ -178,20 +175,6 @@ jest.mock("./fabManager", () => ({
   }),
 }));
 
-jest.mock("./imageTranslate/imageTranslateManager", () => ({
-  ImageTranslateManager: jest.fn().mockImplementation(() => {
-    const instance = {
-      destroy: jest.fn(),
-      updateSetting: jest.fn(),
-      updateRule: jest.fn(),
-      startScreenshot: jest.fn(),
-      openImage: jest.fn(),
-    };
-    mockImageTranslateInstances.push(instance);
-    return instance;
-  }),
-}));
-
 jest.mock("./shortcut", () => ({
   shortcutRegister: jest.fn(() => jest.fn()),
 }));
@@ -222,9 +205,6 @@ const { TransboxManager } = require("./tranbox");
 const { InputTranslator } = require("./inputTranslate");
 const { PopupManager } = require("./popupManager");
 const { FabManager } = require("./fabManager");
-const {
-  ImageTranslateManager,
-} = require("./imageTranslate/imageTranslateManager");
 const { sendIframeMsg, sendTopMsg } = require("./iframe");
 const { shortcutRegister } = require("./shortcut");
 const TranslatorManager = require("./translatorManager").default;
@@ -327,18 +307,6 @@ function setupMockConstructors() {
     mockFabInstances.push(instance);
     return instance;
   });
-
-  ImageTranslateManager.mockImplementation(() => {
-    const instance = {
-      destroy: jest.fn(),
-      updateSetting: jest.fn(),
-      updateRule: jest.fn(),
-      startScreenshot: jest.fn(),
-      openImage: jest.fn(),
-    };
-    mockImageTranslateInstances.push(instance);
-    return instance;
-  });
 }
 
 function createManager({
@@ -432,7 +400,6 @@ describe("TranslatorManager SPA lifecycle", () => {
     mockInputTranslatorInstances.length = 0;
     mockPopupInstances.length = 0;
     mockFabInstances.length = 0;
-    mockImageTranslateInstances.length = 0;
     activeManagers.length = 0;
     setupMockConstructors();
   });
@@ -443,50 +410,6 @@ describe("TranslatorManager SPA lifecycle", () => {
     jest.runOnlyPendingTimers();
     jest.useRealTimers();
   });
-
-  test.each([false, true])(
-    "translates only the clicked DOM image (iframe: %s)",
-    (isIframe) => {
-      const addListener = jest.spyOn(window, "addEventListener");
-      const manager = createManager({ isIframe });
-      let onContextMenu;
-      try {
-        manager.start();
-        [, onContextMenu] = addListener.mock.calls.find(
-          ([type]) => type === "contextmenu"
-        );
-      } finally {
-        addListener.mockRestore();
-      }
-      document.body.innerHTML =
-        '<img src="/same.png"><a href="/link"><img src="/same.png"></a>';
-      const clicked = document.querySelector("a img");
-      const click = () =>
-        sendRuntimeMessage({
-          action: MSG_TRANSLATE_IMAGE,
-          args: { srcUrl: clicked.src },
-        });
-      const remember = (isTrusted = true) =>
-        onContextMenu({ isTrusted, composedPath: () => [clicked] });
-
-      remember(false);
-      click();
-      expect(
-        manager._imageTranslateManager?.openImage.mock.calls || []
-      ).toEqual([]);
-      expect(Boolean(manager._imageTranslateManager)).toBe(!isIframe);
-
-      remember();
-      click();
-      const imageManager = manager._imageTranslateManager;
-      expect(imageManager.openImage).toHaveBeenCalledWith(clicked, "all");
-      click();
-      remember();
-      clicked.remove();
-      click();
-      expect(imageManager.openImage).toHaveBeenCalledTimes(1);
-    }
-  );
 
   test("restarts runtime modules when body is replaced", async () => {
     const manager = createManager();
@@ -501,21 +424,6 @@ describe("TranslatorManager SPA lifecycle", () => {
     expect(mockPopupInstances[0].destroy).toHaveBeenCalledTimes(1);
     expect(mockFabInstances[0].destroy).toHaveBeenCalledTimes(1);
     expect(browser.runtime.onMessage.addListener).toHaveBeenCalledTimes(1);
-  });
-
-  test("coordinates screenshot FAB suspension and closes the image session before destroying the FAB", () => {
-    const manager = createManager();
-    manager.start();
-    const { onScreenshotSessionChange } =
-      ImageTranslateManager.mock.calls[0][0];
-    onScreenshotSessionChange(true);
-    expect(mockFabInstances[0].suspend).toHaveBeenCalledTimes(1);
-    onScreenshotSessionChange(false);
-    expect(mockFabInstances[0].resume).toHaveBeenCalledTimes(1);
-    manager.stop();
-    expect(
-      mockImageTranslateInstances[0].destroy.mock.invocationCallOrder[0]
-    ).toBeLessThan(mockFabInstances[0].destroy.mock.invocationCallOrder[0]);
   });
 
   test.each([false, true])(
@@ -2199,26 +2107,20 @@ describe("TranslatorManager SPA lifecycle", () => {
     expect(mockTransboxInstances[0].disable).toHaveBeenCalledTimes(1);
   });
 
-  test("syncs settings and rules to imageTranslateManager on storage update and MSG_TRANS_PUTRULE", () => {
+  test("syncs rules to the transbox runtime on storage update and MSG_TRANS_PUTRULE", () => {
     const manager = createManager({
       setting: { transApis: [{ apiSlug: "initial" }] },
     });
     manager.start();
-    const imageManager = mockImageTranslateInstances[0];
 
     const newSetting = {
       transApis: [{ apiSlug: "updated" }],
-      imageTranslateSetting: { fromLang: "en" },
     };
     sendSettingChange(newSetting);
-    expect(imageManager.updateSetting).toHaveBeenCalledWith(
-      expect.objectContaining(newSetting)
-    );
 
     const newRule = { minWidth: 150 };
     const handler = browser.runtime.onMessage.addListener.mock.calls[0][0];
     handler({ action: "trans-putrule", args: newRule }, {}, jest.fn());
-    expect(imageManager.updateRule).toHaveBeenCalledWith(newRule);
     expect(mockTransboxInstances[0].update).toHaveBeenCalledWith({
       rule: expect.objectContaining(newRule),
     });

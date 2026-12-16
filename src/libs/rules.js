@@ -139,8 +139,6 @@ export const mergeRules = (baseRule, overrideRule) => {
     "blockSelector",
     "rootsSelector",
     "ignoreSelector",
-    "imageSelector",
-    "imageIgnoreSelector",
   ].forEach((key) => {
     merged[key] = mergeSelectors(baseRule[key] || "", overrideRule[key] || "");
   });
@@ -187,7 +185,6 @@ export const mergeRules = (baseRule, overrideRule) => {
     "highlightWords",
     "textStyle",
     "originalTextStyle",
-    "imageTransOpen",
   ].forEach((key) => {
     if (overrideRule[key] && overrideRule[key] !== GLOBAL_KEY) {
       merged[key] = overrideRule[key];
@@ -198,8 +195,6 @@ export const mergeRules = (baseRule, overrideRule) => {
   [
     "splitLength",
     "transOnlyRevertDelay",
-    "imageMinWidth",
-    "imageMinHeight",
   ].forEach((key) => {
     if (overrideRule[key] && overrideRule[key] !== GLOBAL_KEY) {
       merged[key] = overrideRule[key];

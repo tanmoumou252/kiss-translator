@@ -18,8 +18,8 @@ test.each([
   ["", false],
   [undefined, false],
 ])(
-  "client %p controls external and local availability",
-  (client, available) => {
+  "client %p never makes external instances available",
+  (client) => {
     const previous = process.env.REACT_APP_CLIENT;
     try {
       if (client === undefined) delete process.env.REACT_APP_CLIENT;
@@ -33,13 +33,8 @@ test.each([
             capabilities: { translate: {} },
           },
         };
-        const local = { apiType: "LocalAI", modelRef: "hy-mt2-1.8b" };
-        expect(isApiAvailableFor(external, "translate")).toBe(available);
-        expect(
-          isApiAvailableFor(local, "translate", {
-            installedModels: new Set([local.modelRef]),
-          })
-        ).toBe(available);
+        // 外部插件执行面已删除：非 native 实例在任何客户端均不可用。
+        expect(isApiAvailableFor(external, "translate")).toBe(false);
       });
     } finally {
       if (previous === undefined) delete process.env.REACT_APP_CLIENT;
@@ -47,45 +42,6 @@ test.each([
     }
   }
 );
-
-test("installed native models only appear in scenes matching their actual task", () => {
-  const api = {
-    apiType: "LocalAI",
-    sourceType: "local",
-    modelRef: "hy-mt2-1.8b",
-    enabledCapabilities: ["translate", "analyzeLayout", "transcribe"],
-  };
-  const context = { installedModels: new Set([api.modelRef]) };
-  expect(isApiAvailableFor(api, "translate", context)).toBe(true);
-  expect(isApiAvailableFor(api, "analyzeLayout", context)).toBe(false);
-  expect(isApiAvailableFor(api, "transcribe", context)).toBe(false);
-  expect(
-    isApiAvailableFor({ ...api, modelRef: "unknown" }, "translate", {
-      installedModels: new Set(["unknown"]),
-    })
-  ).toBe(false);
-});
-
-test("an installed layout model offers layout analysis on both supported backends", () => {
-  const api = {
-    apiType: "LocalAI",
-    sourceType: "local",
-    modelRef: "pp-doclayout-v3-onnx",
-    enabledCapabilities: ["analyzeLayout"],
-    device: "webgpu",
-  };
-  const context = { installedModels: new Set([api.modelRef]) };
-  expect(isApiAvailableFor(api, "analyzeLayout", context)).toBe(true);
-  expect(
-    isApiAvailableFor({ ...api, device: "wasm" }, "analyzeLayout", context)
-  ).toBe(true);
-  expect(
-    isApiAvailableFor({ ...api, device: "webnn" }, "analyzeLayout", context)
-  ).toBe(false);
-  const disabled = { ...api, enabledCapabilities: [] };
-  expect(supportedApiCapabilities(disabled)).toEqual(["analyzeLayout"]);
-  expect(enabledApiCapabilities(disabled)).toEqual([]);
-});
 
 test("native snapshots restrict scene features while preserving legacy tags", () => {
   const api = createBuiltinInstance("OpenAI", "native", "Native");
@@ -185,36 +141,7 @@ test("does not silently repair invalid enabled selections during a read", () => 
   ]);
 });
 
-test("OCR and VLM advertise distinct capabilities and task requirements", () => {
-  const ocr = {
-    apiType: "LocalAI",
-    sourceType: "local",
-    modelRef: "ppocr-v5-mobile",
-    enabledCapabilities: ["recognizeText"],
-  };
-  const vlm = {
-    apiType: "LocalAI",
-    modelRef: "paddleocr-vl-1.6-onnx-q8",
-    device: "webgpu",
-    enabledCapabilities: ["parseImage"],
-  };
-  expect(supportsApiCapability(ocr, "recognizeText")).toBe(true);
-  expect(supportsApiCapability(ocr, "parseImage")).toBe(false);
-  expect(supportsApiCapability(vlm, "parseImage")).toBe(true);
-  expect(supportsApiCapability(vlm, "recognizeText")).toBe(false);
-  expect(
-    isApiAvailableFor(vlm, "parseImage", {
-      requirements: { taskMode: "table" },
-    })
-  ).toBe(true);
-  expect(
-    isApiAvailableFor(vlm, "parseImage", {
-      requirements: { coordinates: true },
-    })
-  ).toBe(false);
-});
-
-test("preserves enabled settings and verifies summary availability across builtin, local, and network", () => {
+test("preserves enabled settings and verifies summary availability across builtin and network", () => {
   const normalized = normalizeApiCapabilities({
     apiType: "OpenAI",
     enabledCapabilities: ["translate", "summarize", "invalid_cap"],
@@ -233,13 +160,6 @@ test("preserves enabled settings and verifies summary availability across builti
       enabledCapabilities: ["translate", "summarize"],
     },
     {
-      apiSlug: "local-llm",
-      sourceType: "local",
-      apiType: "LocalAI",
-      modelRef: "hy-mt2-1.8b",
-      enabledCapabilities: ["summarize"],
-    },
-    {
       apiSlug: "gpt4",
       sourceType: "network",
       apiType: "OpenAI",
@@ -248,21 +168,9 @@ test("preserves enabled settings and verifies summary availability across builti
   ];
 
   // 1. 网络 AI 接口可用
-  expect(isApiAvailableFor(apis[2], "summarize")).toBe(true);
+  expect(isApiAvailableFor(apis[1], "summarize")).toBe(true);
 
-  // 2. 本地 AI 模型安装时可用，未安装时不可用
-  expect(
-    isApiAvailableFor(apis[1], "summarize", {
-      installedModels: new Set(["hy-mt2-1.8b"]),
-    })
-  ).toBe(true);
-  expect(
-    isApiAvailableFor(apis[1], "summarize", {
-      installedModels: new Set(["other-model"]),
-    })
-  ).toBe(false);
-
-  // 3. BuiltinAI: 依赖 globalThis.ai.summarizer
+  // 2. BuiltinAI: 依赖 globalThis.ai.summarizer
   const originalAi = globalThis.ai;
   try {
     globalThis.ai = { summarizer: {} };
@@ -281,8 +189,7 @@ test("preserves enabled settings and verifies summary availability across builti
 
 test("preserves enabled settings and verifies availableApiForScene", () => {
   const normalized = normalizeApiCapabilities({
-    apiType: "LocalAI",
-    sourceType: "local",
+    apiType: "OpenAI",
     enabledCapabilities: ["analyzeLayout", "invalid_cap"],
   });
   expect(normalized.enabledCapabilities).toEqual([
@@ -290,45 +197,27 @@ test("preserves enabled settings and verifies availableApiForScene", () => {
     "invalid_cap",
   ]);
 
-  const apis = [
-    {
-      apiSlug: "local-layout",
-      sourceType: "local",
-      apiType: "LocalAI",
-      modelRef: "pp-doclayout-v3-onnx",
-      enabledCapabilities: ["analyzeLayout"],
-    },
-    {
-      apiSlug: "other-service",
-      sourceType: "network",
-      apiType: "OpenAI",
-      enabledCapabilities: ["translate"],
-    },
-  ];
-  const scene = {
-    layoutApiSlug: "local-layout",
-    layoutApiSlugs: ["local-layout"],
-  };
+  // 外部插件实例已随删除面不可用：场景可用性经 native 内置实例验证。
+  const nativeApi = createBuiltinInstance("OpenAI", "native", "Native");
+  const speakOnly = createBuiltinInstance("SystemTTS", "speech", "Speech");
+  const apis = [nativeApi, speakOnly];
+  const scene = { apiSlug: "native", apiSlugs: ["native"] };
 
-  const availableWhenInstalled = availableApiForScene(
+  const available = availableApiForScene(
     scene,
     apis,
-    "analyzeLayout",
-    {
-      installedModels: new Set(["pp-doclayout-v3-onnx"]),
-    },
-    "layoutApiSlug"
+    "translate",
+    {},
+    "apiSlug"
   );
-  expect(availableWhenInstalled?.apiSlug).toBe("local-layout");
+  expect(available?.apiSlug).toBe("native");
 
-  const availableWhenNotInstalled = availableApiForScene(
-    scene,
+  const unavailable = availableApiForScene(
+    { ...scene, apiSlug: "speech" },
     apis,
-    "analyzeLayout",
-    {
-      installedModels: new Set(["other-model"]),
-    },
-    "layoutApiSlug"
+    "translate",
+    {},
+    "apiSlug"
   );
-  expect(availableWhenNotInstalled).toBeUndefined();
+  expect(unavailable).toBeUndefined();
 });

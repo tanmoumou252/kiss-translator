@@ -16,7 +16,6 @@ import { isSameLang } from "../youtubeCaptionTracks";
 import { isNonSpeechSegment } from "../subtitleTextClassification";
 import { decodeHTMLEntities } from "../../libs/html";
 import { parseMathInText } from "../../libs/mathParse";
-import { browser } from "../../libs/browser";
 import { ASR_MAX_WAV_BYTES } from "./audioChunks";
 import { alignedAsrWords } from "../../providers/asrWords";
 
@@ -82,24 +81,9 @@ export function resolvedAsrServices(setting) {
   };
 }
 
-export async function effectiveAsrLimits(service) {
-  if (service.apiType !== "LocalAI") return { maxBytes: ASR_MAX_WAV_BYTES };
-  const { DEFAULT_SETTINGS } = await import("../../localAi/core/types");
-  const saved =
-    (await browser.storage.local.get("kiss-ai-settings"))["kiss-ai-settings"] ||
-    {};
-  const minutes =
-    Number.isFinite(saved.maxAsrMinutes) && saved.maxAsrMinutes > 0
-      ? saved.maxAsrMinutes
-      : DEFAULT_SETTINGS.maxAsrMinutes;
-  const megabytes =
-    Number.isFinite(saved.maxAudioFileMB) && saved.maxAudioFileMB > 0
-      ? saved.maxAudioFileMB
-      : DEFAULT_SETTINGS.maxAudioFileMB;
-  return {
-    maxBytes: Math.min(ASR_MAX_WAV_BYTES, Math.floor(megabytes * 1024 * 1024)),
-    maxModelDurationSeconds: Math.min(30, minutes * 60),
-  };
+export async function effectiveAsrLimits() {
+  // 本地 AI 时长/体积限制随删除面消失：外部服务统一走 WAV 体积上限。
+  return { maxBytes: ASR_MAX_WAV_BYTES };
 }
 
 /** Existing subtitle services, with all timings anchored to actual ASR segments. */

@@ -6,11 +6,7 @@ import {
 import { nativeResponseParsers } from "../builtin-plugins/responses";
 import { getStreamDelta } from "../builtin-plugins/streamResponses";
 import { getBuiltinServiceDefinition } from "../builtin-plugins/definitions";
-import {
-  buildSystemRoleMessages,
-  compactMessages,
-  requireConversationInput,
-} from "../builtin-plugins/messages";
+import { requireConversationInput } from "../builtin-plugins/messages";
 import { nativeRequestBuilders as genReqFuncs } from "../builtin-plugins/requests";
 
 import {
@@ -18,7 +14,6 @@ import {
   OPT_TRANS_GEMINI,
   OPT_TRANS_CLAUDE,
   OPT_TRANS_BUILTINAI,
-  OPT_TRANS_LOCALAI,
   INPUT_PLACE_FROM,
   INPUT_PLACE_TO,
   INPUT_PLACE_TEXT,
@@ -41,8 +36,6 @@ import {
   PROMPT_PROTOCOL_LINE,
   PROMPT_PROTOCOL_XML,
   PROMPT_PROTOCOL_JSON,
-  MSG_LOCAL_AI_RPC,
-  MSG_LOCAL_AI_CANCEL,
   MSG_BUILTINAI_SUMMARIZE,
 } from "../config";
 import { isExt } from "../libs/client";
@@ -711,10 +704,10 @@ export const genTransReq = async ({ reqHook, renderedPrompts, ...args }) => {
   }
 
   // 合并用户自定义headers和body
-  if (apiType !== OPT_TRANS_LOCALAI && customHeader?.trim()) {
+  if (customHeader?.trim()) {
     Object.assign(headers, parseJsonObj(customHeader));
   }
-  if (apiType !== OPT_TRANS_LOCALAI && customBody?.trim()) {
+  if (customBody?.trim()) {
     Object.assign(body, parseJsonObj(customBody));
   }
 
@@ -730,7 +723,7 @@ export const genTransReq = async ({ reqHook, renderedPrompts, ...args }) => {
   }
 
   // 执行 request hook
-  if (apiType !== OPT_TRANS_LOCALAI && reqHook?.trim() && !events) {
+  if (reqHook?.trim() && !events) {
     let hookResult;
     try {
       const req = {
@@ -802,7 +795,7 @@ export const parseTransRes = async (
   }
 ) => {
   // 执行 response hook
-  if (apiType !== OPT_TRANS_LOCALAI && resHook?.trim()) {
+  if (resHook?.trim()) {
     try {
       const hookResult = await callLegacyResponseHook(resHook, {
         apiType,
@@ -1191,29 +1184,7 @@ export async function* handleNativeTranslate(
     useStream,
   } = apiSetting;
   if (useContext && getBuiltinServiceDefinition(apiType)?.supportsContext) {
-    const historyKey =
-      apiType === OPT_TRANS_LOCALAI
-        ? JSON.stringify([
-            apiSlug,
-            apiSetting.modelRef,
-            apiSetting.device,
-            fromLang,
-            toLang,
-            apiSetting.systemPrompt,
-            apiSetting.nobatchPrompt,
-            apiSetting.nobatchUserPrompt,
-            apiSetting.batchUserPrompt,
-            apiSetting.batchProtocol,
-            apiSetting.tone,
-            apiSetting.aiTerms,
-            apiSetting.temperature,
-            apiSetting.maxTokens,
-            apiSetting.useBatchFetch,
-            glossary,
-            contextSize,
-          ])
-        : apiSlug;
-    history = getMsgHistory(historyKey, contextSize);
+    history = getMsgHistory(apiSlug, contextSize);
     hisMsgs = history.getAll();
   }
 
@@ -1786,7 +1757,6 @@ export const handleNativeSummarize = async ({
   prompt,
   to = "zh-CN",
   signal,
-  cacheMode,
 }) => {
   if (
     apiSetting.provider &&
@@ -1846,43 +1816,7 @@ export const handleNativeSummarize = async ({
   const systemPrompt = renderSummary(pair.systemPrompt);
   assertPromptMessages(systemPrompt, userPrompt);
 
-  // 2. 本地大模型 (LocalAI)
-  if (apiType === OPT_TRANS_LOCALAI) {
-    const messages = compactMessages([
-      ...buildSystemRoleMessages(systemPrompt),
-      { role: "user", content: userPrompt },
-    ]);
-    const id = `local-summary-${Date.now()}-${Math.random().toString(36).slice(2)}`;
-    const cancel = () => {
-      void sendBgMsg(MSG_LOCAL_AI_CANCEL, { id });
-    };
-    signal?.addEventListener("abort", cancel, { once: true });
-    try {
-      const response = await sendBgMsg(MSG_LOCAL_AI_RPC, {
-        id,
-        service: "llm",
-        method: "chat",
-        options: { cacheMode },
-        payload: {
-          modelRef: apiSetting.modelRef,
-          ...(apiSetting.device
-            ? { loadSpec: { device: apiSetting.device } }
-            : {}),
-          messages,
-          maxTokens: apiSetting.maxTokens ?? 2048,
-          ...(apiSetting.temperature !== undefined
-            ? { temperature: apiSetting.temperature }
-            : {}),
-        },
-      });
-      if (typeof response === "string") return response.trim();
-      return (response?.text || "").trim();
-    } finally {
-      signal?.removeEventListener("abort", cancel);
-    }
-  }
-
-  // 3. 网络大模型与自定义接口
+  // 2. 网络大模型与自定义接口
   const [input, init] = await genTransReq({
     ...apiSetting,
     // 字幕上下文总结需要一次性文本结果，不能继承段落翻译的流式输出设置。

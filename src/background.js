@@ -23,10 +23,6 @@ import {
   MSG_BUILTINAI_TRANSLATE,
   MSG_BUILTINAI_SUMMARIZE,
   MSG_BUILTINAI_PROGRESS,
-  MSG_LOCAL_AI_RPC,
-  MSG_LOCAL_AI_CANCEL,
-  MSG_LOCAL_AI_SETTINGS,
-  MSG_LOCAL_AI_HOST,
   CMD_TOGGLE_TRANSLATE,
   CMD_TOGGLE_TRANSLATE_ONLY,
   CMD_TOGGLE_STYLE,
@@ -47,17 +43,7 @@ import {
   MSG_SHA256,
   MSG_GET_FRAME_ID,
   MSG_VALIDATE_DOCUMENT,
-  CMD_IMAGE_SCREENSHOT,
-  CMD_TRANSLATE_IMAGE,
-  MSG_IMAGE_SCREENSHOT,
-  MSG_TRANSLATE_IMAGE,
-  MSG_CAPTURE_VISIBLE_TAB,
-  MSG_SCREENSHOT_SUPPORT,
-  MSG_IMAGE_TRANSLATE_EXECUTE,
-  MSG_IMAGE_TRANSLATE_CANCEL,
-  MSG_IMAGE_TRANSLATE_PROGRESS,
 } from "./config";
-import { executeImagePipeline } from "./fileTranslation/pipelineCore";
 import {
   getSettingWithDefault,
   tryInitDefaultData,
@@ -68,7 +54,7 @@ import { fetchHandle, fetchStreamNative } from "./libs/fetch";
 import { handleFetchPort } from "./libs/requestPort";
 import { PORT_FETCH } from "./config/msg";
 import { tryClearCaches, getHttpCache, putHttpCache } from "./libs/cache";
-import { sendTabMsg, sendTopFrameMsg } from "./libs/msg";
+import { sendTabMsg } from "./libs/msg";
 import { trySyncAllSubRules } from "./libs/subRules";
 import { saveRule } from "./libs/rules";
 import { getCurTabId } from "./libs/msg";
@@ -85,20 +71,12 @@ import {
 import { sha256 } from "./libs/utils";
 import { installStorageCoordinator } from "./libs/storageCoordination";
 import { isCurrentPopupDocument } from "./libs/popupDocument";
-import {
-  localAiRequest,
-  cancelLocalAiRequest,
-  localAiSettings,
-  localAiHost,
-} from "./libs/localAiBackground";
 import { ORIGIN_RULE_START_ID } from "./providers/originRules";
 import {
   installPluginOriginRules,
   refreshPluginOriginRules,
 } from "./providers/originRulesBackground";
 import { installProviderRelay } from "./providers/background";
-import { installFileTranslationBackend } from "./fileTranslation/backend";
-import { restoreFileTranslationBridges } from "./fileTranslation/bridgeRecovery";
 import { ensureYoutubeBridgeRegistered } from "./libs/youtubeBridgeRegistration";
 import { installAsrCacheBackend } from "./subtitle/asr/cacheBackground";
 
@@ -116,8 +94,6 @@ installAsrCacheBackend(browser, undefined, {
     return setting?.subtitleSetting?.audioCacheLimit ?? 100;
   },
 });
-installFileTranslationBackend();
-restoreFileTranslationBridges();
 
 let openingOptionsPage = null;
 
@@ -514,14 +490,9 @@ async function addContextMenus(contextMenuType = 1) {
     logger.child("background").info("remove contextMenus", err);
   }
 
-  const imageMenu = {
-    id: CMD_TRANSLATE_IMAGE,
-    title: browser.i18n.getMessage("translate_image"),
-    contexts: ["image"],
-  };
   switch (contextMenuType) {
     case 1:
-      // 简易模式按右键目标提供单项命令，避免截图翻译与其他命令同时可见而自动折叠。
+      // 简易模式按右键目标提供单项命令。
       browser.contextMenus.create({
         id: CMD_TOGGLE_TRANSLATE,
         title: browser.i18n.getMessage("toggle_translate"),
@@ -532,7 +503,6 @@ async function addContextMenus(contextMenuType = 1) {
         title: browser.i18n.getMessage("translate_selection"),
         contexts: ["selection"],
       });
-      browser.contextMenus.create(imageMenu);
       break;
     case 2: {
       const parentId = "translation_menu";
@@ -546,7 +516,6 @@ async function addContextMenus(contextMenuType = 1) {
         "video",
         "audio",
       ];
-      // 截图可从任意网页目标发起。即使它是唯一可见项，也保留显式父菜单。
       browser.contextMenus.create({
         id: parentId,
         title: browser.i18n.getMessage("app_name"),
@@ -575,14 +544,6 @@ async function addContextMenus(contextMenuType = 1) {
         parentId,
         title: browser.i18n.getMessage("open_tranbox"),
         contexts: pageContexts,
-      });
-      browser.contextMenus.create({ ...imageMenu, parentId });
-      browser.contextMenus.create({
-        id: CMD_IMAGE_SCREENSHOT,
-        parentId,
-        title:
-          browser.i18n.getMessage("image_screenshot_command") || "截图翻译",
-        contexts: webpageContexts,
       });
       browser.contextMenus.create({
         id: "options_separator",
@@ -781,7 +742,6 @@ const handleCaptionCache = captionCacheBackend(browser, async () => {
   const setting = await getSettingWithDefault();
   return setting?.subtitleSetting?.captionCacheLimit ?? 100;
 });
-const activeImageTasks = new Map();
 
 const messageHandlers = {
   [MSG_YOUTUBE_CAPTION_CACHE]: handleCaptionCache,
@@ -812,10 +772,6 @@ const messageHandlers = {
     };
     return chromeSummarize({ ...args, onProgress });
   },
-  [MSG_LOCAL_AI_RPC]: (request) => localAiRequest(request),
-  [MSG_LOCAL_AI_CANCEL]: ({ id }) => cancelLocalAiRequest(id),
-  [MSG_LOCAL_AI_SETTINGS]: (args) => localAiSettings(args),
-  [MSG_LOCAL_AI_HOST]: (args) => localAiHost(args),
   [MSG_SET_LOGLEVEL]: (args) => logger.setLevel(args), // 修改运行时的日志记录等级
   [MSG_CLEAR_CACHES]: () => tryClearCaches(), // 清空翻译缓存
   [MSG_OPEN_SEPARATE_WINDOW]: () => openSeparateWindowWithSavedBounds(), // 打开独立翻译小窗口
@@ -825,85 +781,6 @@ const messageHandlers = {
       ? updateCacheFromActual(args.windowId)
       : undefined,
   [MSG_UPDATE_ICON]: (args, sender) => updateIcon(args, sender?.tab?.id), // 变更页面的插件高亮图标
-  [MSG_SCREENSHOT_SUPPORT]: () => ({
-    supported: typeof browser.tabs?.captureVisibleTab === "function",
-  }),
-  [MSG_CAPTURE_VISIBLE_TAB]: async (_args, sender) => {
-    if (typeof browser.tabs?.captureVisibleTab !== "function") {
-      return { unsupported: true };
-    }
-    const windowId = sender?.tab?.windowId;
-    const tabId = sender?.tab?.id;
-    if (tabId != null && windowId != null) {
-      const [activeTab] = await browser.tabs.query({ active: true, windowId });
-      if (!activeTab || activeTab.id !== tabId) {
-        throw new Error("截图失败：标签页已切换或不在活跃状态");
-      }
-    }
-    const dataUrl = await browser.tabs.captureVisibleTab(windowId ?? null, {
-      format: "png",
-    });
-    return { dataUrl };
-  },
-  [MSG_IMAGE_TRANSLATE_EXECUTE]: async (args, sender) => {
-    const tabId = sender?.tab?.id ?? "global";
-    const taskId = args?.taskId || crypto.randomUUID();
-    const taskKey = `${tabId}:${taskId}`;
-    const controller = new AbortController();
-    activeImageTasks.set(taskKey, controller);
-
-    try {
-      let imageBlob = args?.imageBlob;
-      if (
-        (!imageBlob || !(imageBlob instanceof Blob) || imageBlob.size === 0) &&
-        args?.dataUrl
-      ) {
-        const res = await fetch(args.dataUrl);
-        imageBlob = await res.blob();
-      }
-
-      let progressSequence = 0;
-      const onProgress = (progress) => {
-        if (
-          !controller.signal.aborted &&
-          activeImageTasks.get(taskKey) === controller &&
-          sender?.tab?.id != null
-        ) {
-          sendTabMsg(
-            MSG_IMAGE_TRANSLATE_PROGRESS,
-            { taskId, ...progress, sequence: ++progressSequence },
-            undefined,
-            sender.tab.id
-          );
-        }
-      };
-
-      const result = await executeImagePipeline({
-        taskId,
-        imageBlob,
-        scene: args?.scene,
-        action: args?.action,
-        items: args?.items,
-        selectedRegions: args?.selectedRegions,
-        signal: controller.signal,
-        onProgress,
-      });
-
-      return { taskId, success: true, result };
-    } finally {
-      activeImageTasks.delete(taskKey);
-    }
-  },
-  [MSG_IMAGE_TRANSLATE_CANCEL]: ({ taskId }, sender) => {
-    const tabId = sender?.tab?.id ?? "global";
-    const taskKey = `${tabId}:${taskId}`;
-    const controller = activeImageTasks.get(taskKey);
-    if (controller) {
-      controller.abort();
-      activeImageTasks.delete(taskKey);
-    }
-    return { success: true };
-  },
 };
 
 /**
@@ -944,9 +821,6 @@ browser.commands?.onCommand?.addListener?.((command) => {
     case CMD_OPEN_OPTIONS:
       openOptionsPage();
       break;
-    case CMD_IMAGE_SCREENSHOT:
-      sendTabMsg(MSG_IMAGE_SCREENSHOT);
-      break;
     case CMD_OPEN_SEPARATE_WINDOW:
       if (messageHandlers[MSG_OPEN_SEPARATE_WINDOW]) {
         messageHandlers[MSG_OPEN_SEPARATE_WINDOW]();
@@ -961,7 +835,7 @@ browser.commands?.onCommand?.addListener?.((command) => {
  * 触发时，通过 Chrome 消息管道将对应指令转发给用户所点击页面的前台 Content Script。
  */
 browser?.contextMenus?.onClicked?.addListener?.(
-  ({ menuItemId, selectionText, frameId = 0, srcUrl }, tab) => {
+  ({ menuItemId, selectionText }, tab) => {
     switch (menuItemId) {
       case CMD_TOGGLE_TRANSLATE:
         sendTabMsg(MSG_TRANS_TOGGLE);
@@ -980,14 +854,6 @@ browser?.contextMenus?.onClicked?.addListener?.(
         break;
       case CMD_OPEN_OPTIONS:
         openOptionsPage();
-        break;
-      case CMD_IMAGE_SCREENSHOT:
-        if (tab?.id != null) sendTopFrameMsg(MSG_IMAGE_SCREENSHOT, {}, tab.id);
-        break;
-      case CMD_TRANSLATE_IMAGE:
-        if (tab?.id != null && srcUrl) {
-          sendTabMsg(MSG_TRANSLATE_IMAGE, { srcUrl }, { frameId }, tab.id);
-        }
         break;
       default:
     }

@@ -1,21 +1,13 @@
 import {
   ASR_LANGUAGES,
-  getSupportedAsrLanguages,
-  mapAsrLanguage,
   normalizeAsrLanguage,
-} from "../../localAi/core/asrLanguages";
-import { getCatalogModel } from "../../localAi/core/catalog";
-import { isHostedLocalAsr } from "../../providers/localAsrRouting";
+} from "./asrLanguages";
 import { OPT_LANGS_TO } from "../../providers/sdk/languageDictionary";
 
 export const translationLanguageOptions = OPT_LANGS_TO.map(
   ([value, label]) => ({ value, label })
 );
 
-export const ASR_LANGUAGE_POLICY_VERSION = 2;
-export const isWhisperAsrService = (service) =>
-  isHostedLocalAsr(service, "transcribe") &&
-  getCatalogModel(service.modelRef)?.runtime === "transformers";
 const codes = {
   cantonese: "yue",
   english: "en",
@@ -30,40 +22,19 @@ const codes = {
   arabic: "ar",
   hindi: "hi",
 };
-export const asrLanguageOptions = (service) => {
-  const model = isHostedLocalAsr(service, "transcribe")
-    ? getCatalogModel(service.modelRef)
-    : null;
-  return (model ? getSupportedAsrLanguages(model) : ASR_LANGUAGES)
-    .filter(
-      (option) =>
-        !model ||
-        model.runtime === "onnx" ||
-        mapAsrLanguage(option.value).whisper
-    )
-    .map((option) => ({
-      ...option,
-      value: codes[option.value] || option.value,
-    }));
-};
-export function resolveAsrLanguage(identity, selected, service) {
-  const model = isHostedLocalAsr(service, "transcribe")
-    ? getCatalogModel(service.modelRef)
-    : null;
+export const asrLanguageOptions = () =>
+  ASR_LANGUAGES.map((option) => ({
+    ...option,
+    value: codes[option.value] || option.value,
+  }));
+export function resolveAsrLanguage(identity, selected) {
   const language =
     selected === "auto"
       ? normalizeAsrLanguage(identity.sourceLanguage || "auto")
       : selected;
-  if (model?.multilingual === false)
-    return selected === "auto" ? "en" : language;
   if (["", "auto", "und", "mul", "zxx", "default"].includes(language))
     return "auto";
-  if (!model) return language;
-  if (model.runtime === "onnx")
-    return ["zh", "en", "yue", "ja", "ko"].includes(language.split("-")[0])
-      ? language
-      : "auto";
-  return mapAsrLanguage(language).whisper ? language : "auto";
+  return language;
 }
 
 const key = (identity) => `${identity.videoId}:${identity.trackId}`;
@@ -108,8 +79,8 @@ export const asrTranslationPreferences = languagePreferences(
   undefined
 );
 
-export const recognitionIdentity = (identity, selected, service) =>
-  selected === "auto" && !isWhisperAsrService(service)
+export const recognitionIdentity = (identity, selected) =>
+  selected === "auto"
     ? identity
     : { ...identity, recognitionLanguage: selected };
 export function audioIdentity(identity) {

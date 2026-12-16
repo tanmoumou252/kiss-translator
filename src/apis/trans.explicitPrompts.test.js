@@ -26,11 +26,9 @@ import { sendBgMsg } from "../libs/msg";
 import {
   DEFAULT_API_LIST,
   OPT_TRANS_OPENAI,
-  OPT_TRANS_LOCALAI,
 } from "../config";
 import { buildMessages } from "../providers/sdk/translation";
 import { buildTextTaskMessages } from "../providers/sdk/textTasks";
-import { withDefaultPromptInput } from "../providers/defaultPrompts";
 const api = {
   ...DEFAULT_API_LIST.find((a) => a.apiType === OPT_TRANS_OPENAI),
   url: "https://example.com/chat/completions",
@@ -188,30 +186,7 @@ test("SDK message builders choose defaults only for empty pairs", () => {
     buildTextTaskMessages("summarize", { text: "bank", instructions: "Fixed" })
   ).toEqual([{ role: "system", content: "Fixed" }]);
 });
-test.each([null, ""])(
-  "plugin custom half never inherits preset (%#)",
-  (systemPrompt) => {
-    const instance = {
-      provider: {
-        defaultPrompts: {
-          nobatch: [
-            {
-              id: "default",
-              systemPrompt: "Default",
-              userPrompt: "{{text}}",
-              protocol: "text",
-            },
-          ],
-        },
-      },
-    };
-    const output = withDefaultPromptInput(instance, "translate", {
-      translationMode: "single",
-      systemPrompt,
-    });
-    expect(output.userPrompt).toBe("{{text}}");
-  }
-);
+// 插件预设继承用例（withDefaultPromptInput plugin fixtures）已随插件体系删除。
 
 test.each(["{{title}}", "{{context}}"])(
   "blank rendered messages reject (%#)",
@@ -253,7 +228,7 @@ test("native systems and users each expand explicit segments exactly once", asyn
   ]);
 });
 
-test.each([OPT_TRANS_LOCALAI, OPT_TRANS_OPENAI])(
+test.each([OPT_TRANS_OPENAI])(
   "%s summary messages preserve the same literal transcript",
   async (apiType) => {
     const transcript =
@@ -268,10 +243,7 @@ test.each([OPT_TRANS_LOCALAI, OPT_TRANS_OPENAI])(
       apiSetting: { ...api, apiType },
       prompt: { systemPrompt: "Summarize", userPrompt: "{{transcript}}" },
     });
-    const messages =
-      apiType === OPT_TRANS_LOCALAI
-        ? sendBgMsg.mock.calls.at(-1)[1].payload.messages
-        : JSON.parse(fetchData.mock.calls[0][1].body).messages;
+    const messages = JSON.parse(fetchData.mock.calls[0][1].body).messages;
     expect(messages.map((m) => m.content)).toEqual(["Summarize", transcript]);
   }
 );
@@ -299,7 +271,7 @@ test.each(["Claude", "Gemini"])(
   }
 );
 
-test.each([OPT_TRANS_OPENAI, OPT_TRANS_LOCALAI])(
+test.each([OPT_TRANS_OPENAI])(
   "%s summary capability preparation reaches the native request",
   async (apiType) => {
     const { resolveApiPromptSettings } = require("../config/prompt");
@@ -332,10 +304,7 @@ test.each([OPT_TRANS_OPENAI, OPT_TRANS_LOCALAI])(
         { streaming: "disabled" }
       ).result
     ).resolves.toMatchObject({ text: "Summary" });
-    const messages =
-      apiType === OPT_TRANS_LOCALAI
-        ? sendBgMsg.mock.calls.at(-1)[1].payload.messages
-        : JSON.parse(fetchData.mock.calls[0][1].body).messages;
+    const messages = JSON.parse(fetchData.mock.calls[0][1].body).messages;
     expect(messages.find((m) => m.role === "user").content).toContain(
       "Transcript"
     );

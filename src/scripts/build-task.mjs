@@ -1,5 +1,4 @@
 import { argv, quote, $, ProcessOutput, fs, path, chalk } from "zx";
-import { ensureLocalAi } from "./local-ai-cache.mjs";
 import { copySubtitleSamplesToWeb } from "./subtitle-samples.mjs";
 
 // 在 Windows 上使用 cmd.exe，避免 zx 默认使用 WSL bash 导致 node not found
@@ -56,8 +55,6 @@ try {
     process.env.BUILD_PATH = `./${targetDir}`;
     process.env.REACT_APP_CLIENT = clientEnv;
     process.env.REACT_APP_WEB_APP = target === "homepage" ? "homepage" : "";
-    process.env.REACT_APP_FILE_BRIDGE_DEV =
-      target === "edge-dev" ? "true" : "false";
     process.env.FORCE_COLOR = "1";
     process.env.NODE_OPTIONS = [
       process.env.NODE_OPTIONS,
@@ -79,7 +76,6 @@ try {
   if (["chrome", "edge", "edge-dev", "safari"].includes(target)) {
     // 1. 清理 HTML
     await fs.remove(inDest("content.html"));
-    await fs.remove(inDest("file-translate.html"));
 
     // 2. 清理多余的 Firefox/Thunderbird manifest
     await fs.remove(inDest("manifest.firefox.json"));
@@ -103,7 +99,6 @@ try {
   // -----------------------------------------------------------------------
   if (["firefox", "thunderbird"].includes(target)) {
     await fs.remove(inDest("content.html"));
-    await fs.remove(inDest("file-translate.html"));
 
     const specificManifest = inDest(`manifest.${target}.json`);
     const finalManifest = inDest("manifest.json");
@@ -166,58 +161,6 @@ try {
     );
   }
 
-  if (["chrome", "edge-dev", "firefox"].includes(target)) {
-    const runtimeDir = await ensureLocalAi({
-      force:
-        Boolean(argv["rebuild-local-ai"]) ||
-        Boolean(process.env.REBUILD_LOCAL_AI),
-    });
-
-    for (const entry of await fs.readdir(runtimeDir)) {
-      if (entry.startsWith(".")) continue;
-      await fs.copy(path.join(runtimeDir, entry), inDest(entry), {
-        overwrite: true,
-      });
-    }
-    const runtimeHtml =
-      '<!doctype html><html><head><meta charset="utf-8"></head><body><script type="module" src="/offscreen.js"></script></body></html>';
-    await fs.writeFile(inDest("offscreen.html"), runtimeHtml);
-    if (target === "firefox") {
-      await fs.writeFile(
-        inDest("local-ai-background.html"),
-        runtimeHtml.replace(
-          "</body>",
-          '<script src="/background.js"></script></body>'
-        )
-      );
-    }
-  }
-
-  if (["chrome", "edge-dev", "firefox"].includes(target)) {
-    const manifest = await fs.readJson(inDest("manifest.json"));
-    const pages = process.env.REACT_APP_FILE_TRANSLATE_URL
-      ? [process.env.REACT_APP_FILE_TRANSLATE_URL]
-      : await fs.readJson("src/config/fileTranslationSites.json");
-    const matches = pages.map((url) => {
-      const page = new URL(url);
-      return `${page.origin}${page.pathname}*`;
-    });
-    // Firefox 的匹配模式不支持端口，带端口的模式永远不会命中；
-    // 端口限制仍由 isFileBridgePage 在脚本内校验。
-    const localPort = target === "firefox" ? "" : ":3000";
-    matches.push(
-      `http://localhost${localPort}/file-translate.html*`,
-      `http://127.0.0.1${localPort}/file-translate.html*`
-    );
-    manifest.content_scripts.push({
-      js: ["file-bridge.js"],
-      matches,
-      all_frames: false,
-      run_at: "document_start",
-    });
-    await fs.writeJson(inDest("manifest.json"), manifest, { spaces: 2 });
-  }
-
   if (target === "homepage") {
     for (const name of [
       "manifest.json",
@@ -236,7 +179,6 @@ try {
     const homepageDir = path.join(buildRoot, "homepage");
     for (const name of [
       "index.html",
-      "file-translate.html",
       "404.html",
       "robots.txt",
       "sitemap.xml",

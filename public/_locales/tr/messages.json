@@ -28,11 +28,5 @@
   },
   "toggle_tranbox": {
     "message": "Çeviri kutusunu aç/kapat"
-  },
-  "image_screenshot_command": {
-    "message": "Ekran Görüntüsü Çevirisi"
-  },
-  "translate_image": {
-    "message": "Görseli çevir"
   }
 }

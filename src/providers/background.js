@@ -1,20 +1,17 @@
 import { serviceInvocationOptions } from "./timeout";
 import browser from "webextension-polyfill";
 import { getSettingWithDefault } from "../libs/storage";
-import { localAiHost } from "../libs/localAiBackground";
-import { PROVIDER_PORT, PROVIDER_HOST_PORT } from "./bridge";
-import { acquireProviderHost } from "./hostLease";
+import { PROVIDER_PORT } from "./bridge";
 import { STOKEY_SETTING } from "../config/storage";
 import { availableServiceIds } from "./lifecycle";
 import { OPT_TRANS_SYSTEM_TTS } from "../config/apiConstants";
 import { serveProviderPort } from "./host";
 import { invokeBackgroundSpeech } from "../builtin-plugins/speech-runtime";
-import { isHostedLocalAsr } from "./localAsrRouting";
 
 export function installProviderRelay() {
   const active = new Map();
   // A saved disable/delete applies to all pages, including tasks already executing
-  // in Offscreen. Ordinary edits preserve the in-flight instance snapshot.
+  // in the background relay. Ordinary edits preserve the in-flight instance snapshot.
   browser.storage.onChanged.addListener((changes, area) => {
     if (area !== "local") return;
     const available = changes[STOKEY_SETTING]
@@ -40,37 +37,18 @@ export function installProviderRelay() {
   browser.runtime.onConnect.addListener((client) => {
     if (client.name !== PROVIDER_PORT) return;
     let disconnected = false;
-    let host;
     let started = false;
-    let release;
     let cancelLocal;
-    let hostReadyTimer;
     const cleanup = () => {
       if (disconnected) return;
       disconnected = true;
-      clearTimeout(hostReadyTimer);
       active.delete(client);
       cancelLocal?.();
-      host?.disconnect();
-      release?.();
     };
     client.onDisconnect.addListener(cleanup);
     client.onMessage.addListener(async (message) => {
       if (message.type === "ping") {
         if (!disconnected) client.postMessage({ type: "pong" });
-        return;
-      }
-      if (
-        [
-          "ack",
-          "asset.begin",
-          "asset.chunk",
-          "asset.end",
-          "asset.ack",
-          "assets.complete",
-        ].includes(message.type)
-      ) {
-        host?.postMessage(message);
         return;
       }
       if (message.type !== "start" || started) return;
@@ -80,19 +58,12 @@ export function installProviderRelay() {
         const instance = setting.transApis.find(
           (api) => api.apiSlug === message.serviceId && !api.isDisabled
         );
-        if (instance?.provider?.permissions?.originRewrite?.length) {
-          const { ensurePluginOriginRules } = await import(
-            "./originRulesBackground"
-          );
-          await ensurePluginOriginRules(instance);
-          if (disconnected) return;
-        }
+        if (disconnected) return;
         const systemSpeech =
           instance?.apiType === OPT_TRANS_SYSTEM_TTS &&
           (!instance.provider ||
             instance.provider.implementation.kind === "native");
-        const localAsr = isHostedLocalAsr(instance, message.capability);
-        const trustedNative = systemSpeech || localAsr;
+        const trustedNative = systemSpeech;
         if (
           !trustedNative &&
           (!instance?.provider ||
@@ -125,63 +96,12 @@ export function installProviderRelay() {
             );
           return;
         }
-        if (!globalThis.chrome?.offscreen?.createDocument) {
-          if (localAsr)
-            throw Object.assign(
-              new Error("Local ASR requires an Offscreen runtime host."),
-              { code: "HOST_UNAVAILABLE" }
-            );
-          const { invokeInstance } = await import("./runtime");
-          if (!disconnected)
-            cancelLocal = serveProviderPort(client, start, invokeInstance);
-          return;
-        }
-        release = acquireProviderHost();
-        try {
-          await localAiHost({ action: "ensure" });
-        } catch (error) {
-          if (localAsr) error.code = "HOST_STARTUP_FAILED";
-          throw error;
-        }
-        if (disconnected) {
-          release();
-          return;
-        }
-        host = browser.runtime.connect({ name: PROVIDER_HOST_PORT });
-        if (localAsr)
-          hostReadyTimer = setTimeout(() => {
-            if (disconnected) return;
-            client.postMessage({
-              type: "error",
-              error: {
-                code: "HOST_STARTUP_FAILED",
-                message:
-                  "Local ASR Offscreen host did not become ready within 10 seconds.",
-              },
-            });
-            cleanup();
-            client.disconnect();
-          }, 10000);
-        host.onMessage.addListener((response) => {
-          if (disconnected) return;
-          if (response.type === "ready") {
-            clearTimeout(hostReadyTimer);
-            host.postMessage(start);
-          } else {
-            client.postMessage(response);
-            if (["result", "error"].includes(response.type)) {
-              release?.();
-              active.delete(client);
-            }
-          }
-        });
-        host.onDisconnect.addListener(() => {
-          release?.();
-          if (!disconnected) client.disconnect();
+        // 外部插件执行器已随插件体系删除：非 SystemTTS 端口不可用。
+        throw Object.assign(new Error("Plugin service is unavailable."), {
+          code: "SERVICE_UNAVAILABLE",
         });
       } catch (error) {
         active.delete(client);
-        release?.();
         if (!disconnected)
           client.postMessage({
             type: "error",

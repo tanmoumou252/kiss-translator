@@ -28,11 +28,5 @@
   },
   "toggle_tranbox": {
     "message": "Übersetzungsbox umschalten"
-  },
-  "image_screenshot_command": {
-    "message": "Screenshot-Übersetzung"
-  },
-  "translate_image": {
-    "message": "Bild übersetzen"
   }
 }

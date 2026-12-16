@@ -133,7 +133,6 @@ jest.mock("./Playground", () => mockComponent("playground-page"));
 jest.mock("./MouseHover", () => mockComponent("mousehover-page"));
 jest.mock("./Subtitle", () => mockComponent("subtitle-page"));
 jest.mock("./Diagnostics", () => mockComponent("diagnostics-page"));
-jest.mock("./ImageTranslate", () => mockComponent("image-translate-page"));
 
 function createDeferred() {
   let resolve;

@@ -1,8 +1,6 @@
 import {
   CloseRoundedIcon,
-  CropRoundedIcon,
   DragIndicatorRoundedIcon,
-  InsertDriveFileRoundedIcon,
   OpenInNewRoundedIcon,
   SettingsRoundedIcon,
 } from "../../components/icons";
@@ -10,17 +8,11 @@ import IconButton from "@mui/material/IconButton";
 import SupportButton from "./SupportButton";
 import Logo from "../../components/Logo";
 import { useI18n } from "../../hooks/I18n";
-import { sendTabMsg } from "../../libs/msg";
-import { MSG_IMAGE_SCREENSHOT } from "../../config/msg";
-import { checkScreenshotSupport } from "../../libs/imageTranslate/screenshotSupport";
-import { isExt } from "../../libs/client";
-import { openFileTranslatePage } from "../../libs/navigation";
 
 export default function Header({
   onClose,
   openSeparateWindow,
   openSettings,
-  processActions,
   children,
 }) {
   const i18n = useI18n();
@@ -28,22 +20,6 @@ export default function Header({
 
   const handleHomepage = () => {
     window.open(process.env.REACT_APP_SITEURL, "_blank", "noopener,noreferrer");
-  };
-
-  const handleScreenshot = async () => {
-    if (!(await checkScreenshotSupport(i18n))) return;
-    if (onClose) {
-      onClose();
-      await processActions({ action: MSG_IMAGE_SCREENSHOT });
-      return;
-    }
-    try {
-      await sendTabMsg(MSG_IMAGE_SCREENSHOT);
-    } finally {
-      if (isExt) {
-        window.close();
-      }
-    }
   };
 
   return (
@@ -73,20 +49,6 @@ export default function Header({
       {onClose && <span className="kt-popup-header__spacer" />}
       <span className="kt-popup-header__actions">
         <SupportButton />
-        <IconButton
-          onClick={() => void openFileTranslatePage()}
-          aria-label={i18n("file_translate_title", "文件翻译")}
-          title={i18n("file_translate_title", "文件翻译")}
-        >
-          <InsertDriveFileRoundedIcon />
-        </IconButton>
-        <IconButton
-          onClick={handleScreenshot}
-          aria-label={i18n("image_screenshot_translate", "截图翻译")}
-          title={i18n("image_screenshot_translate", "截图翻译")}
-        >
-          <CropRoundedIcon />
-        </IconButton>
         {!onClose && (
           <IconButton
             onClick={openSeparateWindow}

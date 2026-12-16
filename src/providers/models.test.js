@@ -2,14 +2,10 @@ import {
   getCapabilityDescriptor,
   supportsProviderCapability,
 } from "./capabilities";
-import {
-  createServiceInstance,
-  validateModels,
-  validateServiceConfig,
-} from "./instances";
-import { packageServiceCatalog } from "./packageCatalog";
-import { invokeInstance } from "./runtime";
+import { validateModels, validateServiceConfig } from "./instances";
 
+// 外部插件包目录/实例创建（packageServiceCatalog/createServiceInstance/
+// invokeInstance）测试已随插件体系删除；保留服务级模型契约校验用例。
 const provider = {
   apiVersion: 1,
   capabilities: {
@@ -70,75 +66,6 @@ const fixedModels = {
   modelField: "engine",
   settings: [{ key: "engine", label: "Model", type: "text", required: true }],
 };
-
-test("invocation rejects a fixed model ID outside the service list", async () => {
-  const instance = {
-    apiSlug: "model-instance",
-    provider: fixedModels,
-    pluginConfig: { engine: "unknown" },
-  };
-  await expect(
-    invokeInstance(
-      instance,
-      "chat",
-      { messages: [{ role: "user", content: "Hello" }] },
-      {}
-    ).result
-  ).rejects.toMatchObject({
-    code: "INVALID_CONFIG",
-    message: "Invalid model: engine",
-  });
-});
-
-test.each([{}, { defaultValue: "large" }])(
-  "fixed models use the field default or first model and preserve the rule in snapshots (%j)",
-  (field) => {
-    const service = {
-      ...fixedModels,
-      settings: [{ ...fixedModels.settings[0], ...field }],
-    };
-    const manifest = {
-      apiVersion: 1,
-      id: "model-plugin",
-      name: "Model plugin",
-      version: "1.0.0",
-      services: [service],
-    };
-    const create = (values) =>
-      createServiceInstance(
-        manifest,
-        service.id,
-        "exports.chat = () => {};",
-        values,
-        "model-instance"
-      );
-    const instance = create({});
-    const engine = field.defaultValue || "small";
-    expect(instance.pluginConfig.engine).toBe(engine);
-    expect(instance.provider).toMatchObject({
-      models: service.models,
-      modelField: "engine",
-      allowCustomModel: false,
-    });
-    expect(packageServiceCatalog(manifest)[0].models).toEqual(service.models);
-    expect(validateServiceConfig(instance.provider, { engine })).toEqual({
-      engine,
-    });
-    expect(() => create({ engine: "custom" })).toThrow("Invalid model");
-    expect(() =>
-      validateServiceConfig(instance.provider, { engine: "custom" })
-    ).toThrow("Invalid model");
-    expect(
-      createServiceInstance(
-        { ...manifest, services: [{ ...service, allowCustomModel: true }] },
-        service.id,
-        "exports.chat = () => {};",
-        { engine: "custom" },
-        "custom-instance"
-      ).pluginConfig.engine
-    ).toBe("custom");
-  }
-);
 
 test.each([
   { allowCustomModel: "false" },

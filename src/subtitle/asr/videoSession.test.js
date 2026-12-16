@@ -172,7 +172,8 @@ function setup({
     hooks = options;
     return download;
   });
-  const getLimits = jest.fn(async () => ({}));
+  // 本地 AI WAV 直传分支已删除；测试夹具钉住零边界帧以保持既有切割断言。
+  const getLimits = jest.fn(async () => ({ boundaryPaddingFrames: 0 }));
   const onSubtitles = jest.fn(),
     onState = jest.fn();
   const session = new AsrVideoSession({
@@ -1266,7 +1267,7 @@ test("cache matching and recognition wait for the frozen cutting limits", async 
   await new Promise((done) => setTimeout(done, 10));
   expect(test.createDownload).not.toHaveBeenCalled();
   expect(test.recognize).not.toHaveBeenCalled();
-  resolve({});
+  resolve({ boundaryPaddingFrames: 0 });
   await startup;
   expect(test.createDownload).toHaveBeenCalledWith(
     expect.objectContaining({ sessionId: "legacy-audio" })

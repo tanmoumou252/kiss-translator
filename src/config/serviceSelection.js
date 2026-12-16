@@ -1,7 +1,6 @@
 import {
   OPT_TRANS_BUILTINAI,
   OPT_TRANS_SYSTEM_TTS,
-  OPT_TRANS_LOCALAI,
 } from "./apiConstants";
 import {
   PROVIDER_CAPABILITIES,
@@ -11,8 +10,6 @@ import {
 } from "../providers/capabilities";
 import { getBuiltinServiceDefinition } from "../builtin-plugins/definitions";
 import { resolveBuiltinCapabilities } from "../builtin-plugins/capabilities";
-import localModelTasks from "./localModelTasks.json";
-import { validateServiceConfig } from "../providers/instances";
 
 export const SOURCE_TYPES = ["builtin", "local", "network"];
 export const CAPABILITIES = PROVIDER_CAPABILITIES;
@@ -55,20 +52,9 @@ export const supportsApiCapability = (api, capability) =>
     capability
   );
 export const supportsVlmApi = (api) => supportsApiCapability(api, "parseImage");
-/** Readiness is separate from support: an incomplete instance remains fully editable. */
+/** 外部插件配置校验已随插件体系删除：native/内置实例无插件配置面。 */
 export function isApiConfigured(api) {
-  if (!api?.provider || api.provider.implementation?.kind === "native")
-    return true;
-  try {
-    validateServiceConfig(
-      api.provider,
-      api.pluginConfig,
-      enabledApiCapabilities(api)
-    );
-    return true;
-  } catch {
-    return false;
-  }
+  return true;
 }
 export const supportedApiFeature = (api, capability) =>
   getSupportedCapabilityDescriptor(projectApiCapabilities(api), capability);
@@ -76,11 +62,9 @@ export const normalizeApiCapabilities = (api) => ({
   ...api,
   sourceType: SOURCE_TYPES.includes(api.sourceType)
     ? api.sourceType
-    : api.apiType === OPT_TRANS_LOCALAI
-      ? "local"
-      : [OPT_TRANS_BUILTINAI, OPT_TRANS_SYSTEM_TTS].includes(api.apiType)
-        ? "builtin"
-        : "network",
+    : [OPT_TRANS_BUILTINAI, OPT_TRANS_SYSTEM_TTS].includes(api.apiType)
+      ? "builtin"
+      : "network",
 });
 export const isApiAvailableFor = (
   api,
@@ -91,23 +75,7 @@ export const isApiAvailableFor = (
   if (!supportsProviderCapability(projected, capability, context.requirements))
     return false;
   if (!projected.provider?.implementation?.kind) return false;
-  if (projected.provider.implementation.kind !== "native") {
-    if (!isApiConfigured(projected)) return false;
-    return ["chrome", "edge", "firefox"].includes(process.env.REACT_APP_CLIENT);
-  }
-  if (api.apiType === OPT_TRANS_LOCALAI) {
-    if (!["chrome", "edge", "firefox"].includes(process.env.REACT_APP_CLIENT))
-      return false;
-    if (context.installedModels) {
-      const group = localModelTasks.ocrGroups.find(
-        (item) => item.id === api.modelRef
-      );
-      return group
-        ? context.installedModels.has(group.detId) &&
-            context.installedModels.has(group.recId)
-        : context.installedModels.has(api.modelRef);
-    }
-  }
+  if (projected.provider.implementation.kind !== "native") return false;
   if (api.apiType === OPT_TRANS_BUILTINAI) {
     if (capability === "translate")
       return typeof globalThis.Translator !== "undefined";

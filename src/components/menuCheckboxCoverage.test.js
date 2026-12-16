@@ -31,8 +31,7 @@ const DIRECT_SITES = [
 // 各自转换落地后须移入上方严格清单，不得滞留。
 const PENDING_CONVERSIONS = [];
 const DELEGATES = [
-  REL("views", "FileTranslate", "ServiceSelect.js"),
-  REL("views", "Options", "ServiceSelect.js"),
+  REL("views", "Options", "ServiceTranslateControls.js"),
   // 多选经 SettingsSelect 原语渲染字形，本文件不自绘字形。
   REL("views", "Options", "StylesSetting.js"),
   REL("views", "Options", "Tranbox.js"),

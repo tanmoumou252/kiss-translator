@@ -14,12 +14,16 @@ import { validateBuiltinSettingChanges } from "../builtin-plugins/fields";
 // 内部辅助 Hook，获取翻译 API 的排序状态和更新配置的方法
 function useApiState() {
   const { setting, updateSetting } = useSetting();
-  // 统一排序，所有使用transApis的地方都是按照 sortOrder 从小到大排序好的
+  // 统一排序，所有使用transApis的地方都是按照 sortOrder 从小到大排序好的。
+  // 外部插件实例（apiType==="Plugin"）已随插件体系删除：存量存储在迁移
+  // 完成前可能仍残留，读侧一并过滤防止表单/调用链引用已删执行器。
   const transApis = useMemo(
     () =>
       [
         ...normalizeApiThinkingSettings(
-          normalizeApiModelListUrls(setting?.transApis || [])
+          normalizeApiModelListUrls(setting?.transApis || []).filter(
+            (api) => api?.apiType !== "Plugin"
+          )
         ),
       ].sort((a, b) => (a.sortOrder || 0) - (b.sortOrder || 0)),
     [setting?.transApis]

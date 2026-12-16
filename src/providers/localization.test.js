@@ -6,9 +6,6 @@ import {
   localizeServiceName,
   providerTextKeys,
 } from "./localization";
-import { createServiceInstance } from "./instances";
-import { packageServiceCatalog } from "./packageCatalog";
-import { testManifest as manifest } from "./testSupport/packages";
 
 test("plugin labels and capability labels cover every supported language and preserve placeholders", () => {
   const placeholders = (text) => (text.match(/\{\d+\}/g) || []).sort();
@@ -50,25 +47,6 @@ test("metadata falls back to English and original text, without altering names o
     "我的服务"
   );
   expect(JSON.stringify(api)).toBe(original);
-});
-
-test("localized metadata survives service snapshots and synced catalogs", () => {
-  const instance = createServiceInstance(
-    manifest,
-    "chat-completions",
-    "exports.chat = () => ({text:'ok'})",
-    {},
-    "localized"
-  );
-  expect(instance.provider.nameI18n).toEqual(manifest.services[0].nameI18n);
-  expect(instance.provider.source.pluginNameI18n).toEqual(manifest.nameI18n);
-  expect(
-    instance.provider.settings.find((field) => field.key === "baseUrl")
-      .labelI18n.en
-  ).toBe("API URL");
-  const catalog = packageServiceCatalog(manifest);
-  expect(catalog[0].nameI18n).toEqual(manifest.services[0].nameI18n);
-  expect(catalog[0].nameI18n).not.toBe(manifest.services[0].nameI18n);
 });
 
 test("Chinese capability names and legacy ASR metadata use the unified terminology", () => {

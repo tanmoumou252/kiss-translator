@@ -47,33 +47,4 @@ test("global dictionary selection validates category and both halves", () => {
       })
     ).toBeNull();
 });
-test("plugin availability uses its selected pair without replacing explicit empties", () => {
-  const plugin = {
-    apiType: "Plugin",
-    apiSlug: "test",
-    provider: {
-      apiVersion: 1,
-      implementation: { kind: "script" },
-      capabilities: { dictionary: { handler: "dictionary" } },
-      defaultPrompts: {
-        dictionary: [
-          { id: "default", systemPrompt: "", userPrompt: "{{text}}" },
-        ],
-      },
-    },
-  };
-  expect(resolve({ transApis: [plugin] })).toMatchObject({
-    dictUserPrompt: "{{text}}",
-  });
-  expect(
-    resolve({ transApis: [{ ...plugin, dictPrompt: "", dictUserPrompt: "" }] })
-  ).toMatchObject({ dictUserPrompt: "{{text}}" });
-  expect(
-    resolve({
-      transApis: [
-        { ...plugin, provider: { ...plugin.provider, defaultPrompts: {} } },
-      ],
-    })
-  ).toMatchObject({ dictUserPrompt: expect.stringContaining("{{text}}") });
-  expect(plugin.dictUserPrompt).toBeUndefined();
-});
+

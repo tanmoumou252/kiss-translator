@@ -1,27 +1,13 @@
 import { asrMaxDurationSeconds } from "../../providers/asrLimits";
 import { supportedApiFeature } from "../../config/serviceSelection";
-import { OPT_TRANS_LOCALAI } from "../../config/apiConstants";
-import { resolveBuiltinCapabilities } from "../../builtin-plugins/capabilities";
-
-export function isLocalAsrService(service) {
-  return (
-    service.apiType === OPT_TRANS_LOCALAI &&
-    (!service.provider?.implementation ||
-      service.provider.implementation.kind === "native")
-  );
-}
 
 export function declaredAsrTimestampSupport(service) {
-  return isLocalAsrService(service)
-    ? resolveBuiltinCapabilities(service).transcribe?.timestamps
-    : supportedApiFeature(service, "transcribe")?.timestamps;
+  return supportedApiFeature(service, "transcribe")?.timestamps;
 }
 
 export function asrSupportsTimestamps(service) {
-  if (!isLocalAsrService(service)) {
-    if (service.asrTimestampSupport === "supported") return true;
-    if (service.asrTimestampSupport === "unsupported") return false;
-  }
+  if (service.asrTimestampSupport === "supported") return true;
+  if (service.asrTimestampSupport === "unsupported") return false;
   return declaredAsrTimestampSupport(service) === true;
 }
 

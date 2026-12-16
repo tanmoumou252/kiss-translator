@@ -1,4 +1,4 @@
-import { selectedPluginPrompt, translationOptions } from "./defaultPrompts";
+import { translationOptions } from "./defaultPrompts";
 import {
   DEFAULT_SUMMARY_PROMPT,
   PROMPT_CATEGORY_SUMMARY,
@@ -84,7 +84,6 @@ export function applyTestPrompt(
     const scene = findPromptBySlug(prompts, subtitleSetting.summaryPromptSlug);
     const prompt =
       (scene?.category === PROMPT_CATEGORY_SUMMARY && scene) ||
-      selectedPluginPrompt(api, "summary") ||
       DEFAULT_SUMMARY_PROMPT;
     return {
       ...input,

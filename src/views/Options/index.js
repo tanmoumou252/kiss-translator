@@ -39,17 +39,10 @@ import FavWords from "./FavWords";
 import Playgound from "./Playground";
 import MouseHoverSetting from "./MouseHover";
 import SubtitleSetting from "./Subtitle";
-import ImageTranslate from "./ImageTranslate";
 import StylesSetting from "./StylesSetting";
 import Backdrop from "@mui/material/Backdrop";
 import CircularProgress from "@mui/material/CircularProgress";
 import InteractionLock from "./InteractionLock";
-import Box from "@mui/material/Box";
-import Button from "@mui/material/Button";
-import Typography from "@mui/material/Typography";
-import { OpenInNewRoundedIcon } from "../../components/icons";
-import { openFileTranslatePage } from "../../libs/navigation";
-import { isAutoTranslateClipboardSupported } from "../../libs/client";
 import {
   createOptionsStartup,
   getRequiredOptionsSyncKeys,
@@ -59,48 +52,6 @@ import {
 import { useI18n } from "../../hooks/I18n";
 
 export { normalizeOptionsPath as normalizeOptionsHashPath } from "./paths";
-
-const ProviderPlugins =
-  process.env.REACT_APP_CLIENT === "chrome" ||
-  process.env.REACT_APP_CLIENT === "firefox"
-    ? lazy(() => import("./ProviderPlugins"))
-    : UnsupportedProviderPlugins;
-
-function UnsupportedProviderPlugins() {
-  const i18n = useI18n();
-  return <Alert severity="info">{i18n("provider_plugins_unsupported")}</Alert>;
-}
-
-function LoadingProviderPlugins() {
-  const i18n = useI18n();
-  return <div>{i18n("provider_plugins_loading")}</div>;
-}
-const LocalAi = lazy(() => import("./LocalAi"));
-
-function FileTranslateRedirect() {
-  const i18n = useI18n();
-  useEffect(() => {
-    openFileTranslatePage();
-  }, []);
-
-  return (
-    <Box sx={{ p: 4, textAlign: "center" }}>
-      <Typography variant="body1" sx={{ mb: 2 }}>
-        {i18n(
-          "file_translate_redirect_notice",
-          "文件翻译已升级为独立全屏页面，正在新标签页中打开..."
-        )}
-      </Typography>
-      <Button
-        variant="contained"
-        startIcon={<OpenInNewRoundedIcon />}
-        onClick={() => openFileTranslatePage()}
-      >
-        {i18n("file_translate_open_new_tab", "在新标签页中打开文件翻译")}
-      </Button>
-    </Box>
-  );
-}
 
 function SyncBackdrop({ open }) {
   return (
@@ -170,29 +121,7 @@ function OptionsRouter({ pendingKeys }) {
           <Route path="tranbox" element={<Tranbox />} />
           <Route path="mousehover" element={<MouseHoverSetting />} />
           <Route path="subtitle" element={<SubtitleSetting />} />
-          <Route path="image-translate" element={<ImageTranslate />} />
           <Route path="apis" element={<Apis />} />
-          <Route
-            path="plugins"
-            element={
-              <Suspense fallback={<LoadingProviderPlugins />}>
-                <ProviderPlugins />
-              </Suspense>
-            }
-          />
-          {isAutoTranslateClipboardSupported && (
-            <Route
-              path="local-ai"
-              element={
-                <Suspense fallback={null}>
-                  <LocalAi />
-                </Suspense>
-              }
-            />
-          )}
-          {isAutoTranslateClipboardSupported && (
-            <Route path="file-translate" element={<FileTranslateRedirect />} />
-          )}
           <Route path="prompts" element={<Prompts />} />
           <Route path="terms" element={<TerminologyTables />} />
           <Route path="sync" element={<SyncSetting />} />

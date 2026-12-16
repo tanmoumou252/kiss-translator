@@ -1,7 +1,6 @@
 import { serveProviderPort } from "./host";
 import { createInvocation } from "./invocation";
 
-jest.mock("./runtime", () => ({ invokeInstance: jest.fn() }));
 const flush = async () => {
   for (let i = 0; i < 25; i++) await Promise.resolve();
 };

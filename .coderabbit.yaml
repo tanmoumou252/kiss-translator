@@ -1,0 +1,71 @@
+# .coderabbit.yaml
+# 来源：hub 分支治理副本（git show hub:.coderabbit.yaml）+ 本地移除 PR 排除规则合并。
+# IDE 审查从工作区根读取本文件（审查启动时读盘，保存即生效）；
+# 若随 PR 提交，同仓库 PR 审查将使用 PR 新增的本文件版本。
+language: "zh-CN" # 强制使用中文回答
+
+reviews:
+  profile: "quiet"
+  request_changes_workflow: false
+  high_level_summary: true
+  poem: false
+
+  # 0. auto_review 治理（吸收自 hub；仅影响 GitHub PR 审查，IDE 审查不使用）。
+  #    base_branches 为「在默认分支之外追加」语义：非默认 base 的 PR 默认跳过自动审查。
+  #    注意：若未来 PR 的 base 是非默认分支（如 archive），默认不会被自动审查；
+  #    需要时在此追加锚定条目（如 "^archive$"）。hub 上的 ^wip$ 为 PR 模拟沙盒保留。
+  auto_review:
+    enabled: true
+    drafts: false
+    base_branches:
+      - "^wip$" # 锚定精确匹配，避免误伤任何含 wip 子串的其他分支名
+
+  # 1. 彻底关掉那些制造噪音的无关工具
+  tools:
+    languagetool:
+      enabled: false # 关掉拼写和语病挑刺
+    markdownlint:
+      enabled: false # 关掉 markdown 格式微调
+
+  # 2. Docstring 覆盖率 pre-merge 检查开关（官方支持的关闭路径为
+  #    reviews.pre_merge_checks.docstrings.mode）
+  pre_merge_checks:
+    docstrings:
+      mode: "off"
+  finishing_touches:
+    docstrings:
+      enabled: false
+
+  # 3. 路径过滤：告诉它不要审哪些文件
+  path_filters:
+    # 3a. hub 治理：图片 / 测试产物
+    - "!**/*.png"
+    - "!test-artifacts/**"
+    # 3b. 移除 PR：纯删除目录（268 文件、0 行新增），使计数回到 300 上限内
+    - "!src/localAi/**"
+    - "!src/fileTranslation/**"
+    - "!src/views/FileTranslate/**"
+    - "!src/views/ImageTranslate/**"
+    - "!src/views/Options/LocalAiTabs/**"
+    - "!src/libs/imageTranslate/**"
+    - "!src/libs/pdf/**"
+    - "!src/libs/epub/**"
+    - "!src/libs/document/**"
+    - "!public/_locales/**"
+
+  # 4. 把我们的审查规范灌给它（自定义 Prompt / Instructions）
+  path_instructions:
+    - path: "**/*"
+      instructions: |
+        你是一个针对安全漏洞与真实运行时逻辑缺陷的对抗式审查者。
+
+        【核心纪律】：
+        1. 严禁提出无实际风险的格式、注释、Docstring 或纯措辞建议；
+        2. 重点关注：权限绕过、路径逃逸、符号链接攻击、命令注入、XSS、AST 逻辑漏洞；
+        3. 不属于 Critical / Major 级别的问题一律不要发表评论，保持最高信噪比。
+
+        【评论聚合纪律】：
+        1. 严禁在一个文件内就琐碎的微调发表多条分散的行内评论（Inline Comments）；
+        2. 如果一个文件有多处次要问题，请统一汇总到一条评论中指出，或者直接忽略；
+        3. 对于小于 50 行的配置文件或脚本，除非存在致命逻辑错误，严禁发表超过 1 条评论；
+        4. 只针对必须修改的代码提供确切的 diff 建议，不提供模棱两可的口头建议。

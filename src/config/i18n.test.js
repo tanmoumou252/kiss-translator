@@ -1,8 +1,6 @@
 import fs from "fs";
 import path from "path";
 import { parseSync } from "@babel/core";
-import { LOCAL_AI_I18N } from "./locales/localAi";
-import { FILE_TRANSLATE_I18N } from "./locales/fileTranslate";
 import { RULE_EDITOR_I18N } from "./i18n.ruleEditor";
 import { SUBTITLE_PLAYGROUND_I18N } from "./locales/subtitlePlayground";
 import { TERMINOLOGY_PLAYGROUND_I18N } from "./locales/terminologyPlayground";
@@ -106,29 +104,9 @@ test("provides default text when key is not found", () => {
   expect(i18n("app_name")).not.toBe("app_name");
 });
 
-test("registers image recognition labels without loading file translation locales", () => {
-  const keys = [
-    "image_screenshot_translate",
-    "image_recognition_service",
-    "image_setting_recognition_service",
-    "recognition_service_select",
-    "recognition_with_coordinates",
-    "recognition_text_only",
-    "api_unavailable_here",
-  ];
-  for (const [locale] of UI_LANGS) {
-    const i18n = newI18n(locale);
-    for (const key of keys) {
-      expect(i18n(key, "MISSING")).not.toBe("MISSING");
-    }
-  }
-});
-
 test("all static UI translation keys are registered, including calls with a fallback", () => {
   const dictionary = {
     ...I18N,
-    ...LOCAL_AI_I18N,
-    ...FILE_TRANSLATE_I18N,
     ...RULE_EDITOR_I18N,
     ...SUBTITLE_PLAYGROUND_I18N,
     ...TERMINOLOGY_PLAYGROUND_I18N,
@@ -203,4 +181,60 @@ test("disambiguates the panel pin and follow-selection labels", () => {
   expect(RU_I18N.btn_tip_click_away).toBe(
     "Закрепить панель (не скрывается при потере фокуса)"
   );
+});
+
+// 悬浮球手势菜单的模式徽标需要独立的本地化文案；语言回退到英文拷贝
+// 无法区分当前语言。这里要求译文非空且不等于英文，避免固定措辞。
+const nativeTranslationFailures = (keys, locales) => {
+  const failures = [];
+  for (const key of keys) {
+    const english = I18N[key]?.en;
+    if (typeof english !== "string" || !english.trim()) {
+      failures.push(`${key}:en`);
+      continue;
+    }
+    for (const locale of locales) {
+      const value = I18N[key]?.[locale];
+      if (typeof value !== "string" || !value.trim()) {
+        failures.push(`${key}:${locale}`);
+      } else if (value.trim() === english.trim()) {
+        failures.push(`${key}:${locale}`);
+      }
+    }
+  }
+  return failures;
+};
+
+test("ships touch summary mode labels as native translations", () => {
+  const summaryKeys = [
+    "touch_summary_off",
+    "touch_summary_tap",
+    "touch_summary_left",
+    "touch_summary_right",
+  ];
+  const locales = UI_LANGS.map(([locale]) => locale).filter(
+    (locale) => locale !== "en"
+  );
+  expect(nativeTranslationFailures(summaryKeys, locales)).toEqual([]);
+
+  const feedbackKeys = ["touch_unsupported", "touch_blocked", "touch_failed"];
+  const feedbackLocales = locales.filter((locale) => locale !== "zh");
+  expect(nativeTranslationFailures(feedbackKeys, feedbackLocales)).toEqual([]);
+});
+
+test("keeps the Japanese touch failure message semantically complete", () => {
+  const value = I18N.touch_failed.ja;
+  expect(typeof value).toBe("string");
+  expect(value).toMatch(/読み取り|読み取れ/);
+  expect(value).toMatch(/更新/);
+  expect(value).toMatch(/再読み込み/);
+});
+
+test("uses native gesture labels for the touch mode category", () => {
+  expect(I18N.touch_mode_short.tr).toBe("Hareket");
+  expect(I18N.touch_mode_short.vi).toBe("Cử chỉ");
+  expect(I18N.touch_summary_tap.tr).toBe("Dokunma");
+  expect(I18N.touch_summary_tap.vi).toBe("Chạm");
+  expect(I18N.touch_mode_short.tr).not.toBe(I18N.touch_summary_tap.tr);
+  expect(I18N.touch_mode_short.vi).not.toBe(I18N.touch_summary_tap.vi);
 });

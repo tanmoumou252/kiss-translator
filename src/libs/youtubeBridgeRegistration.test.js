@@ -161,8 +161,6 @@ test("background module load starts registration before other service initializa
     ensureYoutubeBridgeRegistered: () => calls.push("registration"),
     installStorageCoordinator: () => calls.push("storage"),
     installAsrCacheBackend: () => calls.push("asr-cache"),
-    installFileTranslationBackend: () => calls.push("files"),
-    restoreFileTranslationBridges: () => calls.push("restore"),
   });
   vm.runInContext(
     source.slice(
@@ -175,8 +173,6 @@ test("background module load starts registration before other service initializa
     "registration",
     "storage",
     "asr-cache",
-    "files",
-    "restore",
   ]);
 });
 

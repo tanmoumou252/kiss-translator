@@ -17,7 +17,6 @@ import {
   OPT_TRANS_ORCAROUTER,
   OPT_TRANS_REQUESTY,
   OPT_TRANS_CUSTOMIZE,
-  OPT_TRANS_LOCALAI,
 } from "../config/apiConstants";
 import { claudeResponseText } from "./claude";
 import { geminiResponseText, geminiText } from "./gemini";
@@ -28,7 +27,6 @@ export function parseNativeDictionaryResponse(res, apiType) {
   switch (apiType) {
     case OPT_TRANS_EPHONEAI:
     case OPT_TRANS_APIMART:
-    case OPT_TRANS_LOCALAI:
     case OPT_TRANS_OPENAI:
     case OPT_TRANS_DEEPSEEK:
     case OPT_TRANS_OPENCODEGO:
@@ -102,7 +100,6 @@ export async function parseNativeSubtitleResponse(
   switch (apiType) {
     case OPT_TRANS_EPHONEAI:
     case OPT_TRANS_APIMART:
-    case OPT_TRANS_LOCALAI:
     case OPT_TRANS_OPENAI:
     case OPT_TRANS_DEEPSEEK:
     case OPT_TRANS_OPENCODEGO:

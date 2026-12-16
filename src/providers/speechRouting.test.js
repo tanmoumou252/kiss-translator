@@ -1,4 +1,3 @@
-jest.mock("./runtime", () => ({ invokeInstance: jest.fn() }));
 jest.mock("./invocation", () => ({ createInvocation: jest.fn(() => ({})) }));
 jest.mock("./transport", () => ({ createAssetStore: jest.fn(() => ({})) }));
 jest.mock("./bridgeInvocation", () => ({ invokeBridgedService: jest.fn() }));

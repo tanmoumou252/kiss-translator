@@ -3,6 +3,7 @@ import {
   DEFAULT_DICTIONARY_PROMPT_SLUG,
   DEFAULT_NOBATCH_PROMPT_SLUG,
   DEFAULT_SUBTITLE_PROMPT_SLUG,
+  DEFAULT_VLM_PROMPT_SLUG,
   PRESET_PROMPTS,
   PROMPT_CATEGORY_BATCH_SYSTEM,
   PROMPT_CATEGORY_DICTIONARY,
@@ -536,18 +537,6 @@ describe("visual parsing prompt settings", () => {
           },
         },
       };
-      for (const id of ["image-translation", "image-bilingual"]) {
-        const saved = `plugin:${pluginId}:vision:vlm:${id}`;
-        const canonical = `vlm-${id}`;
-        expect(resolveVlmPromptSlug(saved, api)).toBe(canonical);
-        expect(resolveVlmPromptDefinition([], saved, api)).toMatchObject({
-          slug: canonical,
-          protocol: "image-json",
-        });
-        expect(resolveVlmPrompt([], saved, api)).toBe(
-          resolveVlmPrompt([], canonical, api)
-        );
-      }
       expect(resolveVlmPromptDefinition([], "", api).protocol).toBeUndefined();
     }
   );
@@ -574,20 +563,12 @@ describe("visual parsing prompt settings", () => {
     const old = {
       version: 4,
       transApis: [{ apiSlug: "a", vlmPromptSlug: "mine", tone: "formal" }],
-      fileTranslateSetting: {
-        image: { promptSlug: "translation", ocrGroup: "old" },
-      },
     };
     const next = migrateSettingToV5(old);
     expect(next.version).toBe(5);
     expect(next.transApis[0]).toMatchObject({
       vlmPromptSlug: "mine",
       tone: "formal",
-    });
-    expect(next.fileTranslateSetting.image).toMatchObject({
-      vlmPromptSlug: "",
-      promptSlug: "translation",
-      ocrGroup: "old",
     });
     expect(migrateSettingToV5(next)).toBe(next);
   });
@@ -597,9 +578,6 @@ describe("visual parsing prompt settings", () => {
         transApis: [
           { vlmPromptSlug: "mine", nobatchPromptSlug: "translation" },
         ],
-        fileTranslateSetting: {
-          image: { vlmPromptSlug: "mine", promptSlug: "translation" },
-        },
       },
       "mine"
     );
@@ -607,112 +585,9 @@ describe("visual parsing prompt settings", () => {
       vlmPromptSlug: DEFAULT_VLM_PROMPT_SLUG,
       nobatchPromptSlug: "translation",
     });
-    expect(next.fileTranslateSetting.image).toEqual({
-      vlmPromptSlug: "",
-      promptSlug: "translation",
-    });
   });
 });
 
-describe("scene translation prompt overrides", () => {
-  const { withScenePrompt } = require("./serviceSelection");
-  const prompts = [
-    {
-      slug: "single-scene",
-      category: "user prompt",
-      systemPrompt: "single system",
-      userPrompt: "{{text}}",
-    },
-    {
-      slug: "batch-scene",
-      category: "batch system prompt",
-      systemPrompt: "batch system",
-      userPrompt: "{{text}}",
-      protocol: "xml",
-    },
-    {
-      slug: "legacy-scene",
-      category: "batch system prompt",
-      systemPrompt: "legacy batch",
-      userPrompt: "{{text}}",
-    },
-    {
-      slug: "summary-scene",
-      category: "summary prompt",
-      systemPrompt: "summary",
-    },
-  ];
-  const service = (supported, enabled = false) => ({
-    apiSlug: "external",
-    useBatchFetch: enabled,
-    nobatchPrompt: "own single",
-    nobatchUserPrompt: "own input",
-    systemPrompt: "own batch",
-    batchUserPrompt: "own batch input",
-    batchProtocol: "json",
-    provider: {
-      implementation: { kind: "external" },
-      capabilities: { translate: { batch: { supported } } },
-    },
-  });
-  test("batch scene enables batching without changing the service, even when its switch is off", () => {
-    const api = service(true);
-    const original = JSON.parse(JSON.stringify(api));
-    const result = resolveApiPromptSettings(
-      withScenePrompt(api, { promptSlug: "batch-scene" }),
-      prompts
-    );
-    expect(result).toMatchObject({
-      useBatchFetch: true,
-      systemPrompt: "batch system",
-      outputProtocol: "xml",
-      nobatchPrompt: "own single",
-    });
-    expect(api).toEqual(original);
-  });
-  test("single scene disables batching and only overrides the single template", () => {
-    const api = service(true, true);
-    const result = resolveApiPromptSettings(
-      withScenePrompt(api, { promptSlug: "single-scene" }),
-      prompts
-    );
-    expect(result).toMatchObject({
-      useBatchFetch: false,
-      nobatchPrompt: "single system",
-      systemPrompt: "own batch",
-      batchProtocol: "json",
-    });
-    expect(api.useBatchFetch).toBe(true);
-  });
-  test.each(["batch-scene", "missing-scene", "summary-scene"])(
-    "unsupported or invalid scene %s retains all service configuration",
-    (slug) => {
-      const api = service(false);
-      expect(
-        resolveApiPromptSettings(
-          withScenePrompt(api, { promptSlug: slug }),
-          prompts
-        )
-      ).toEqual(resolveApiPromptSettings(api, prompts));
-    }
-  );
-  test("legacy batch scenes preserve protocol-free handling", () => {
-    const result = resolveApiPromptSettings(
-      withScenePrompt(
-        { apiType: "OpenAI", useBatchFetch: false, batchProtocol: "json" },
-        { promptSlug: "legacy-scene" }
-      ),
-      prompts
-    );
-    expect(result.useBatchFetch).toBe(true);
-    expect(result).not.toHaveProperty("batchProtocol");
-  });
-  test("follow service retains its configured batching mode", () => {
-    const api = service(true, true);
-    expect(withScenePrompt(api, { promptSlug: "" })).toBe(api);
-    expect(resolveApiPromptSettings(api, prompts).useBatchFetch).toBe(true);
-  });
-});
 
 test.each([false, true])(
   "inline batch pair is never completed from defaults (plugin=%s)",
@@ -764,15 +639,17 @@ test.each(["batch", "nobatch", "dictionary"])(
 );
 
 test("structured vision presets retain protocol metadata through custom copies and serialization", () => {
-  for (const slug of ["vlm-image-translation", "vlm-image-bilingual"]) {
-    const preset = PRESET_PROMPTS.find((prompt) => prompt.slug === slug);
-    const copy = normalizePrompt({
-      ...preset,
-      slug: "custom-" + slug,
-      name: "My image task",
-    });
-    expect(copy.protocol).toBe("image-json");
-    expect(normalizePrompt(JSON.parse(JSON.stringify(copy)))).toEqual(copy);
-    expect(copy.userPrompt).toContain("{{to}}");
-  }
+  // 图片翻译/双语 image-json 预设已随删除面移除；仅剩文档解析 VLM 预设，
+  // 其无 protocol 元数据，经复制与序列化往返保持恒等。
+  const preset = PRESET_PROMPTS.find(
+    (prompt) => prompt.slug === DEFAULT_VLM_PROMPT_SLUG
+  );
+  expect(preset).toBeDefined();
+  const copy = normalizePrompt({
+    ...preset,
+    slug: "custom-vlm-document",
+    name: "My image task",
+  });
+  expect(copy.protocol).toBeUndefined();
+  expect(normalizePrompt(JSON.parse(JSON.stringify(copy)))).toEqual(copy);
 });

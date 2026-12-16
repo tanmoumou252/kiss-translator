@@ -5,9 +5,8 @@ import { createAssetStore } from "../../providers/transport";
 import { validateResult } from "../../providers/validation";
 import { providerError } from "../../providers/capabilities";
 import { enabledApiCapabilities } from "../../config/serviceSelection";
-import { ASR_SAMPLE_RATE, ASR_MAX_WAV_BYTES, asrWav } from "./audioChunks";
-import { asrChunkDurationSeconds, isLocalAsrService } from "./timing";
-import { isHostedLocalAsr } from "../../providers/localAsrRouting";
+import { ASR_SAMPLE_RATE, ASR_MAX_WAV_BYTES } from "./audioChunks";
+import { asrChunkDurationSeconds } from "./timing";
 import { alignedAsrWords } from "../../providers/asrWords";
 import { logger } from "../../libs/log";
 import { startLogTask } from "../../libs/diagnostics/task";
@@ -41,7 +40,6 @@ export async function transcribeAudioChunk(
   )
     throw providerError("INVALID_INPUT", "Invalid audio chunk interval.");
   const duration = audio.length / ASR_SAMPLE_RATE;
-  const local = isLocalAsrService(service);
   let leadingSeconds = 0;
   if (duration > asrChunkDurationSeconds(service))
     throw providerError(
@@ -69,39 +67,34 @@ export async function transcribeAudioChunk(
   const task = startLogTask("subtitle-asr", { serviceId: service.apiSlug });
   let call, events;
   try {
-    let file;
-    if (local)
-      file = new File([asrWav(audio)], "input.wav", { type: "audio/wav" });
-    else {
-      if (!prepareAudio)
-        throw providerError(
-          "INVALID_INPUT",
-          "Compressed ASR audio is required."
-        );
-      const prepared = await prepareAudio();
-      checkCancelled();
-      const logicalStart = startSample / ASR_SAMPLE_RATE;
-      if (
-        !prepared?.blob ||
-        prepared.blob.type !== "audio/mp4" ||
-        !Number.isFinite(prepared.startMs) ||
-        !Number.isFinite(prepared.endMs) ||
-        prepared.startMs < 0 ||
-        prepared.startMs > logicalStart * 1000 + 0.001 ||
-        prepared.endMs < endSample / 16 - 0.001
-      )
-        throw providerError("INVALID_INPUT", "Invalid M4A audio interval.");
-      if (
-        (prepared.endMs - prepared.startMs) / 1000 >
-        Math.min(asrChunkDurationSeconds(service), maxDurationSeconds) + 1e-6
-      )
-        throw providerError(
-          "INPUT_LIMIT_EXCEEDED",
-          "Split audio before transcription."
-        );
-      leadingSeconds = logicalStart - prepared.startMs / 1000;
-      file = new File([prepared.blob], "input.m4a", { type: "audio/mp4" });
-    }
+    if (!prepareAudio)
+      throw providerError(
+        "INVALID_INPUT",
+        "Compressed ASR audio is required."
+      );
+    const prepared = await prepareAudio();
+    checkCancelled();
+    const logicalStart = startSample / ASR_SAMPLE_RATE;
+    if (
+      !prepared?.blob ||
+      prepared.blob.type !== "audio/mp4" ||
+      !Number.isFinite(prepared.startMs) ||
+      !Number.isFinite(prepared.endMs) ||
+      prepared.startMs < 0 ||
+      prepared.startMs > logicalStart * 1000 + 0.001 ||
+      prepared.endMs < endSample / 16 - 0.001
+    )
+      throw providerError("INVALID_INPUT", "Invalid M4A audio interval.");
+    if (
+      (prepared.endMs - prepared.startMs) / 1000 >
+      Math.min(asrChunkDurationSeconds(service), maxDurationSeconds) + 1e-6
+    )
+      throw providerError(
+        "INPUT_LIMIT_EXCEEDED",
+        "Split audio before transcription."
+      );
+    leadingSeconds = logicalStart - prepared.startMs / 1000;
+    const file = new File([prepared.blob], "input.m4a", { type: "audio/mp4" });
     if (file.size > Math.min(maxBytes, ASR_MAX_WAV_BYTES))
       throw providerError(
         "RESOURCE_BUDGET_EXCEEDED",
@@ -115,7 +108,7 @@ export async function transcribeAudioChunk(
     const external =
       service.provider?.implementation &&
       service.provider.implementation.kind !== "native";
-    const hosted = external || isHostedLocalAsr(service, "transcribe");
+    const hosted = external;
     const options = serviceInvocationOptions(service, {
       assets,
       // The host bridge disconnects immediately on abort. Keep its bounded in-flight
@@ -156,7 +149,6 @@ export async function transcribeAudioChunk(
         const rawStart = Number(seg.start) - leadingSeconds;
         const rawEnd = Number(seg.end) - leadingSeconds;
         if (
-          !local &&
           rawEnd > rawStart &&
           (rawEnd <= 0 || rawStart >= duration)
         )

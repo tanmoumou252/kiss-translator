@@ -67,8 +67,12 @@ describe("Tranbox language defaults", () => {
       {
         apiSlug: "legacy-tts",
         apiName: "Legacy speech",
-        apiType: "LocalAI",
-        modelRef: "kokoro-82m",
+        apiType: "SystemTTS",
+        provider: {
+          apiVersion: 1,
+          implementation: { kind: "native" },
+          capabilities: { speak: {} },
+        },
       },
       {
         apiSlug: "legacy-sug",

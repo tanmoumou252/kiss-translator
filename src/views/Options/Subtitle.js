@@ -4,13 +4,12 @@ import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import { AsrCacheClient } from "../../subtitle/asr/cacheBridge";
 import { captionCacheRequest } from "../../subtitle/captionCache";
-import { formatBytes } from "../../localAi/core/progress";
+import { formatBytes } from "../../libs/utils";
 import { isApiAvailableFor } from "../../config/serviceSelection";
 import Stack from "@mui/material/Stack";
 import TextField from "@mui/material/TextField";
 import CodeField from "./CodeField";
 import ServiceSelect from "./ServiceSelect";
-import LocalServiceNotice from "../../components/ExtensionLocalServiceNotice";
 import ScenePromptSelect from "./ScenePromptSelect";
 import MenuItem from "@mui/material/MenuItem";
 import Grid from "@mui/material/Grid";
@@ -927,12 +926,6 @@ export default function SubtitleSetting() {
                 onChange={(promptSlug) => updateSubtitle({ promptSlug })}
               />
             </SettingsRow>
-            <LocalServiceNotice
-              apis={enabledApis.filter((api) =>
-                [segSlug, summaryApiSlug, aiContextSlug].includes(api.apiSlug)
-              )}
-              i18n={i18n}
-            />
             {/* Keep TextField so mismatched segmentation and translation
                 services retain their helper text and error state. */}
             <SettingsRow label={i18n("ai_segmentation")}>

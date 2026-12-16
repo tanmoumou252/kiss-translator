@@ -28,12 +28,6 @@ jest.mock("./ruleEditorManager", () => ({
     destroy() {}
   },
 }));
-jest.mock("./imageTranslate/imageTranslateManager", () => ({
-  ImageTranslateManager: class {
-    destroy() {}
-    updateRule() {}
-  },
-}));
 jest.mock("../apis", () => ({
   apiTranslate: jest.fn(),
   apiMicrosoftDict: jest.fn(),

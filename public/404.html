@@ -208,7 +208,6 @@
         <a id="options-link" href="/options.html" class="btn btn-outline">脚本设置 / Settings</a>
       </div>
       <div class="links-secondary">
-        <a id="file-link" href="/file-translate.html">文件翻译 / File Translate</a>
         <a href="https://github.com/fishjar/kiss-translator" target="_blank" rel="noopener noreferrer">GitHub</a>
       </div>
     </div>
@@ -233,10 +232,8 @@
         var base = match ? match[1] : (path.startsWith("/kiss-translator") ? "/kiss-translator/" : "/");
         var homeLink = document.getElementById("home-link");
         var optionsLink = document.getElementById("options-link");
-        var fileLink = document.getElementById("file-link");
         if (homeLink) homeLink.href = base;
         if (optionsLink) optionsLink.href = base + "options.html";
-        if (fileLink) fileLink.href = base + "file-translate.html";
       } catch (e) {}
     })();
   </script>

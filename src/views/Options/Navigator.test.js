@@ -25,10 +25,6 @@ jest.mock("../../hooks/I18n", () => ({
 jest.mock("../../hooks/Setting", () => ({
   useSetting: () => ({ setting: { uiLang: mockUiLang } }),
 }));
-const mockOpenFileTranslatePage = jest.fn();
-jest.mock("../../libs/navigation", () => ({
-  openFileTranslatePage: () => mockOpenFileTranslatePage(),
-}));
 jest.mock("../../libs/client", () => ({
   isAutoTranslateClipboardSupported: true,
 }));
@@ -36,7 +32,6 @@ jest.mock("../../libs/client", () => ({
 beforeEach(() => {
   mockUiLang = "en";
   mockLabels = {};
-  mockOpenFileTranslatePage.mockReset();
 });
 
 function renderSearchNavigator() {
@@ -185,37 +180,6 @@ describe("settings navigator semantics", () => {
     act(() => root.unmount());
     container.remove();
   });
-
-  test("clicking file-translate external button invokes openFileTranslatePage", () => {
-    mockLabels = { file_translate: "文件翻译" };
-    const container = document.createElement("div");
-    document.body.appendChild(container);
-    const root = createRoot(container);
-    const handleClose = jest.fn();
-
-    act(() =>
-      root.render(
-        <MemoryRouter>
-          <Navigator open isMobile onClose={handleClose} />
-        </MemoryRouter>
-      )
-    );
-
-    const buttons = Array.from(
-      container.querySelectorAll("button.kt-options-nav__link")
-    );
-    const fileTranslateBtn = buttons.find((btn) =>
-      btn.textContent.includes("文件翻译")
-    );
-    expect(fileTranslateBtn).toBeDefined();
-
-    act(() => fileTranslateBtn.click());
-    expect(mockOpenFileTranslatePage).toHaveBeenCalledTimes(1);
-    expect(handleClose).toHaveBeenCalledTimes(1);
-
-    act(() => root.unmount());
-    container.remove();
-  });
 });
 
 test("groups concrete Chinese settings below their navigation category and links to the field", () => {
@@ -299,10 +263,10 @@ test("groups concrete Chinese settings below their navigation category and links
     I18N.options_no_results.zh
   );
   search("  ");
-  expect(container.querySelectorAll(".kt-options-nav__link")).toHaveLength(17);
+  expect(container.querySelectorAll(".kt-options-nav__link")).toHaveLength(14);
   expect(
     container.querySelectorAll('.kt-options-nav__link[href="/image-translate"]')
-  ).toHaveLength(1);
+  ).toHaveLength(0);
   expect(container.querySelectorAll(".kt-options-nav__setting")).toHaveLength(
     0
   );
@@ -355,10 +319,10 @@ test("shows clear while text is present, including after blur, and clears its ta
   expect(container.querySelector(".kt-options-search__clear")).toBe(clear);
   act(() => clear.click());
   expect(input.value).toBe("");
-  expect(container.querySelectorAll(".kt-options-nav__link")).toHaveLength(17);
+  expect(container.querySelectorAll(".kt-options-nav__link")).toHaveLength(14);
   expect(
     container.querySelectorAll('.kt-options-nav__link[href="/image-translate"]')
-  ).toHaveLength(1);
+  ).toHaveLength(0);
   expect(container.querySelectorAll(".kt-options-nav__setting")).toHaveLength(
     0
   );
@@ -395,7 +359,6 @@ test("does not show English fallback details when searching the Chinese interfac
   for (const key of [
     "context_menus",
     "translate_variants",
-    "check_update",
     "fab_half_hide",
     "fab_exception_list",
     "fab_opacity",

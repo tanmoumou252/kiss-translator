@@ -1,5 +1,5 @@
 import Box from "@mui/material/Box";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { ApiRoundedIcon } from "./icons";
 import {
   API_SPE_TYPES,
@@ -114,7 +114,6 @@ export function getApiIconSrc(
 
 export default function ApiProviderIcon({
   apiType,
-  provider,
   previewSrc,
   label = "",
   size = 22,
@@ -124,54 +123,10 @@ export default function ApiProviderIcon({
   className = "",
   sx = {},
 }) {
-  const [pluginIcon, setPluginIcon] = useState("");
+  // 外部插件包图标（packageStore 动态读取）已随插件体系删除。
   const [failedPreviewSrc, setFailedPreviewSrc] = useState("");
-  const [packageRevision, setPackageRevision] = useState(0);
-  const pluginId = provider?.source?.external && provider.source.pluginId;
-  const pluginVersion = provider?.source?.version;
-  useEffect(() => {
-    if (!pluginId) return;
-    const invalidate = () => setPackageRevision((revision) => revision + 1);
-    let active = true;
-    let unsubscribe = () => {};
-    import("../providers/packageStore")
-      .then(({ subscribeProviderPackageChanges }) => {
-        if (active) unsubscribe = subscribeProviderPackageChanges(invalidate);
-      })
-      .catch(() => {});
-    return () => {
-      active = false;
-      unsubscribe();
-    };
-  }, [pluginId]);
-  useEffect(() => {
-    let active = true;
-    let objectUrl;
-    setPluginIcon("");
-    if (pluginId) {
-      // Icons are optional local package data, never credentials or synced instance data.
-      import("../providers/packageStore")
-        .then(({ getProviderPackage }) => getProviderPackage(pluginId))
-        .then((pack) => {
-          if (!active || !pack?.icon || pack.manifest.version !== pluginVersion)
-            return;
-          const bytes = Uint8Array.from(atob(pack.icon.data), (c) =>
-            c.charCodeAt(0)
-          );
-          objectUrl = URL.createObjectURL(
-            new Blob([bytes], { type: pack.icon.mimeType })
-          );
-          setPluginIcon(objectUrl);
-        })
-        .catch(() => {});
-    }
-    return () => {
-      active = false;
-      if (objectUrl) URL.revokeObjectURL(objectUrl);
-    };
-  }, [pluginId, pluginVersion, packageRevision]);
-  const preview = !pluginIcon && previewSrc && previewSrc !== failedPreviewSrc;
-  const src = pluginIcon || (preview ? previewSrc : getApiIconSrc(apiType));
+  const preview = previewSrc && previewSrc !== failedPreviewSrc;
+  const src = preview ? previewSrc : getApiIconSrc(apiType);
   const presentation = resolveApiIconPresentation(apiType, { lightSurface });
 
   return (
@@ -199,7 +154,6 @@ export default function ApiProviderIcon({
           crossOrigin={preview ? "anonymous" : undefined}
           referrerPolicy={preview ? "no-referrer" : undefined}
           onError={() => {
-            if (pluginIcon) setPluginIcon("");
             if (preview) setFailedPreviewSrc(previewSrc);
           }}
           sx={(theme) => {

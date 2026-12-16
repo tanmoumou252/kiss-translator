@@ -1,5 +1,4 @@
 import { providerError } from "./capabilities";
-import { normalizeImageResult } from "./imageResult";
 import { translationProtocol } from "./sdk/translation";
 
 const object = (value) =>
@@ -253,7 +252,6 @@ export function validateResult(capability, result, input, descriptor = {}) {
   checkPayloadBudget(result);
   const code = "INVALID_RESPONSE";
   requireValue(object(result), code, "Capability result must be an object.");
-  if (capability === "parseImage") result = normalizeImageResult(result, input);
   if (capability === "translate") {
     const expected = new Set(input.items.map((item) => item.id));
     requireValue(

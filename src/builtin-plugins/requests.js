@@ -1,5 +1,4 @@
 import {
-  OPT_TRANS_LOCALAI,
   OPT_TRANS_GOOGLE,
   OPT_TRANS_GOOGLE_2,
   OPT_TRANS_GOOGLE_CLOUD,
@@ -49,7 +48,6 @@ import { genClaude } from "./claude";
 import { genCloudflareAI } from "./cloudflare";
 import { genOllama } from "./ollama";
 import { genOpenRouter, genOrcaRouter, genRequesty } from "./routers";
-import { buildSystemRoleMessages, compactMessages } from "./messages";
 
 // 原生协议适配：保持旧参数、字段和厂家差异，不加载用户脚本解释器。
 const genCustom = ({ texts, fromLang, toLang, url, key, useBatchFetch }) => {
@@ -64,37 +62,7 @@ const genCustom = ({ texts, fromLang, toLang, url, key, useBatchFetch }) => {
   return { url, body, headers };
 };
 
-const genLocalAI = ({
-  cacheMode,
-  modelRef,
-  device,
-  systemPrompt,
-  userPrompt,
-  hisMsgs = [],
-  temperature = 0,
-  maxTokens = 20480,
-}) => {
-  const userMsg = { role: "user", content: userPrompt };
-  return {
-    url: "local-ai://chat",
-    userMsg: compactMessages([userMsg])[0],
-    body: {
-      ...(cacheMode && { cacheMode }),
-      modelRef,
-      loadSpec: { device: device || "webgpu" },
-      messages: compactMessages([
-        ...buildSystemRoleMessages(systemPrompt),
-        ...hisMsgs,
-        userMsg,
-      ]),
-      temperature,
-      maxTokens,
-    },
-  };
-};
-
 const genReqFuncs = {
-  [OPT_TRANS_LOCALAI]: genLocalAI,
   [OPT_TRANS_GOOGLE]: genGoogle,
   [OPT_TRANS_GOOGLE_2]: genGoogle2,
   [OPT_TRANS_GOOGLE_CLOUD]: genGoogleCloud,

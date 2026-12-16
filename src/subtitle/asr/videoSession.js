@@ -13,7 +13,6 @@ import { missingIntervals, coverageProgress } from "./coverage";
 import { transcribeAudioChunk } from "./transcribeChunk";
 import { remuxAac, cropAacSentence } from "./audioExport";
 import {
-  isLocalAsrService,
   asrChunkDurationSeconds,
   asrSegmentCues,
   asrSupportsTimestamps,
@@ -1187,7 +1186,9 @@ export class AsrVideoSession {
               endSample: range.end,
               fixedRange: !indexOnly,
               silent: range.silent,
-              boundaryPaddingFrames: isLocalAsrService(this.asrService) ? 0 : 2,
+              // 本地 WAV 直传分支已随本地 AI 删除：压缩媒体统一带 AAC 边界帧。
+              // 经 limits 注入缝保持测试可钉住边界（生产默认恒为 2）。
+              boundaryPaddingFrames: this.limits.boundaryPaddingFrames ?? 2,
             }
           );
           decoder = this.createDecoder(onAudio, signal);

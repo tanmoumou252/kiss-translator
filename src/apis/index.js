@@ -30,7 +30,6 @@ import {
   MSG_BUILTINAI_DETECT,
   MSG_BUILTINAI_TRANSLATE,
   OPT_TRANS_BUILTINAI,
-  OPT_TRANS_LOCALAI,
   OPT_TRANS_QWENMT,
   URL_CACHE_SUBTITLE,
   URL_CACHE_CONTEXT,
@@ -156,7 +155,7 @@ function getPromptParameterUsage(apiSetting, promptScope) {
   const conservative =
     (apiSetting.provider &&
       apiSetting.provider.implementation?.kind !== "native") ||
-    (apiSetting.apiType !== OPT_TRANS_LOCALAI && apiSetting.reqHook?.trim()) ||
+    Boolean(apiSetting.reqHook?.trim()) ||
     promptScope === PROMPT_CACHE_SCOPE_QWEN_MT;
   return {
     tone:
@@ -206,16 +205,6 @@ async function getPromptCacheSig(apiSetting = {}, promptScope, glossary) {
   const promptText = [
     promptScope,
     ...getPromptCacheFields(apiSetting, promptScope, glossary),
-    ...(apiSetting.apiType === OPT_TRANS_LOCALAI
-      ? [
-          apiSetting.modelRef,
-          apiSetting.device,
-          apiSetting.temperature,
-          apiSetting.maxTokens,
-          apiSetting.useContext,
-          apiSetting.contextSize,
-        ]
-      : []),
   ].join("\n");
 
   return (await getCacheDigest(promptText, PROMPT_CACHE_SALT)).slice(0, 16);
@@ -1156,14 +1145,6 @@ const executeApiSubtitle = async ({
     chunkHash,
     fromLang,
     toLang,
-    ...(apiSetting.apiType === OPT_TRANS_LOCALAI
-      ? {
-          modelRef: apiSetting.modelRef,
-          device: apiSetting.device,
-          temperature: apiSetting.temperature,
-          maxTokens: apiSetting.maxTokens,
-        }
-      : {}),
     segVer: 4,
     terminologySignature: apiSetting.terminologySignature || "",
     promptSig: (apiSetting.provider
@@ -1297,7 +1278,7 @@ export const getVideoSummarySignature = async ({
 
 /**
  * 对视频标题、简介和原始字幕原稿生成结构化 Markdown 视频总结 (Video Summary)。
- * 支持使用 BuiltinAI、LocalAI 或网络大模型，支持指定自定义总结提示词和目标语言，支持缓存与强制重新生成。
+ * 支持使用 BuiltinAI 或网络大模型，支持指定自定义总结提示词和目标语言，支持缓存与强制重新生成。
  */
 export const apiSummarizeVideo = async ({
   videoId,

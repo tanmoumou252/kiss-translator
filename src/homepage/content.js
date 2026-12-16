@@ -84,7 +84,6 @@ const baseContent = {
     installExtension: "Install Extension",
     installUserscript: "Install Userscript",
     openOptions: "Open Script Settings",
-    fileTranslation: "File translation",
     github: "GitHub",
     status: ["Extension", "Userscript", "AI APIs", "Rules", "Sync"],
     installTitle: "Install targets",
@@ -136,14 +135,6 @@ const baseContent = {
       {
         title: "Private sync",
         body: "Synchronize settings through WebDAV or self-hosted KISS-Worker while keeping data under your control.",
-      },
-      {
-        title: "File & ebook translation",
-        body: "Translate PDF with formula parsing, read and export bilingual EPUB ebooks, and process Markdown or TXT documents.",
-      },
-      {
-        title: "On-device local AI",
-        body: "Pure offline edge inference via WebGPU and Wasm with lightweight LLM, OCR, and speech synthesis without data leakage.",
       },
       {
         title: "Open provider plugins",
@@ -387,7 +378,6 @@ const translations = {
     installExtension: "安装扩展",
     installUserscript: "安装脚本",
     openOptions: "打开脚本设置",
-    fileTranslation: "文件翻译",
     github: "GitHub",
     status: ["浏览器扩展", "油猴脚本", "AI 接口", "规则", "同步"],
     installTitle: "安装入口",
@@ -441,14 +431,6 @@ const translations = {
         body: "通过 WebDAV 或自部署 KISS-Worker 同步配置，数据自己掌控。",
       },
       {
-        title: "文件与电子书翻译",
-        body: "支持 PDF 原文解析与表格公式识别、EPUB 电子书双语对照阅读导出，以及 Markdown/TXT 格式。",
-      },
-      {
-        title: "端侧本地 AI",
-        body: "基于 WebGPU 与 Wasm 的纯离线端侧推理，支持轻量 LLM、OCR 文字识别与语音合成，零数据泄漏。",
-      },
-      {
         title: "开放接口插件",
         body: "开放声明式插件体系，支持一键安装官方与社区插件，或导入 ZIP/Git 仓库对接任意非标 API。",
       },
@@ -472,7 +454,6 @@ const translations = {
     installExtension: "安裝擴充套件",
     installUserscript: "安裝腳本",
     openOptions: "開啟腳本設定",
-    fileTranslation: "檔案翻譯",
     github: "GitHub",
     status: ["瀏覽器擴充", "使用者腳本", "AI 介面", "規則", "同步"],
     installTitle: "安裝入口",
@@ -525,14 +506,6 @@ const translations = {
         body: "透過 WebDAV 或自部署 KISS-Worker 同步設定，資料自己掌控。",
       },
       {
-        title: "檔案與電子書翻譯",
-        body: "支援 PDF 原文解析與表格公式識別、EPUB 電子書雙語對照閱讀匯出，以及 Markdown/TXT 格式。",
-      },
-      {
-        title: "端側本機 AI",
-        body: "基於 WebGPU 與 Wasm 的純離線邊緣端推論，支援輕量 LLM、OCR 文字識別與語音合成，零資料洩漏。",
-      },
-      {
         title: "開放介面外掛",
         body: "開放宣告式外掛體系，支援一鍵安裝官方與社群外掛，或匯入 ZIP/Git 儲存庫對接任意非標 API。",
       },
@@ -556,7 +529,6 @@ const translations = {
     installExtension: "拡張機能を入手",
     installUserscript: "スクリプトを入手",
     openOptions: "スクリプト設定を開く",
-    fileTranslation: "ファイル翻訳",
     github: "GitHub",
     status: ["拡張機能", "Userscript", "AI API", "ルール", "同期"],
     installTitle: "インストール先",
@@ -610,14 +582,6 @@ const translations = {
         body: "WebDAV または自前の KISS-Worker で設定を同期し、データを管理できます。",
       },
       {
-        title: "文書・電子書籍の翻訳",
-        body: "PDF の数式・レイアウト解析、EPUB 電子書籍の対訳閲覧・書き出し、Markdown/TXT 翻訳に対応。",
-      },
-      {
-        title: "オンデバイス・ローカル AI",
-        body: "WebGPU と Wasm による完全オフライン推論。軽量 LLM、OCR 文字認識、音声合成をプライバシー保護で実現。",
-      },
-      {
         title: "オープン API プラグイン",
         body: "宣言的プラグイン構造により、公式・コミュニティプラグインの導入や ZIP/Git 経由で自由な API を接続可能。",
       },
@@ -641,7 +605,6 @@ const translations = {
     installExtension: "확장 설치",
     installUserscript: "스크립트 설치",
     openOptions: "스크립트 설정 열기",
-    fileTranslation: "파일 번역",
     github: "GitHub",
     status: ["확장", "Userscript", "AI API", "규칙", "동기화"],
     installTitle: "설치 대상",
@@ -695,14 +658,6 @@ const translations = {
         body: "WebDAV 또는 자체 KISS-Worker로 설정을 동기화하고 데이터를 직접 관리합니다.",
       },
       {
-        title: "파일 및 전자책 번역",
-        body: "PDF 수식 및 레이아웃 분석, EPUB 전자책 대조 읽기 및 내보내기, Markdown/TXT 번역을 지원합니다.",
-      },
-      {
-        title: "온디바이스 로컬 AI",
-        body: "WebGPU 및 Wasm 기반의 완전한 오프라인 추론으로 가벼운 LLM, OCR 문자 인식 및 음성 합성을 지원합니다.",
-      },
-      {
         title: "개방형 API 플러그인",
         body: "선언적 플러그인 아키텍처로 공식 및 커뮤니티 플러그인을 설치하거나 ZIP/Git으로 임의의 API를 연결합니다.",
       },
@@ -728,7 +683,6 @@ const translations = {
     installExtension: "Installer l'extension",
     installUserscript: "Installer le script",
     openOptions: "Ouvrir les paramètres du script",
-    fileTranslation: "Traduction de fichiers",
     github: "GitHub",
     status: ["Extension", "Userscript", "API IA", "Regles", "Sync"],
     installTitle: "Cibles d'installation",
@@ -783,14 +737,6 @@ const translations = {
         body: "Synchronisez via WebDAV ou KISS-Worker auto-heberge en gardant vos donnees sous controle.",
       },
       {
-        title: "Traduction de fichiers et livres",
-        body: "Prend en charge l'analyse de formules PDF, la lecture bilingue et l'export d'EPUB, ainsi que le Markdown/TXT.",
-      },
-      {
-        title: "IA locale sur l'appareil",
-        body: "Inférence locale hors ligne via WebGPU et Wasm avec LLM légers, OCR et synthèse vocale sans fuite de données.",
-      },
-      {
         title: "Plugins d'API ouverts",
         body: "Architecture déclarative pour installer des plugins officiels ou de la communauté et connecter n'importe quelle API.",
       },
@@ -815,7 +761,6 @@ const translations = {
     installExtension: "Erweiterung installieren",
     installUserscript: "Script installieren",
     openOptions: "Skripteinstellungen öffnen",
-    fileTranslation: "Dateiübersetzung",
     github: "GitHub",
     status: ["Erweiterung", "Userscript", "KI-APIs", "Regeln", "Sync"],
     installTitle: "Installationsziele",
@@ -870,14 +815,6 @@ const translations = {
         body: "Synchronisieren Sie uber WebDAV oder selbst gehosteten KISS-Worker und behalten Sie die Datenkontrolle.",
       },
       {
-        title: "Datei- & E-Book-Übersetzung",
-        body: "Unterstützt PDF-Formelanalyse, zweisprachiges Lesen und Exportieren von EPUB sowie Markdown/TXT.",
-      },
-      {
-        title: "Lokale On-Device-KI",
-        body: "Reine Offline-Inferenz über WebGPU und Wasm mit leichtgewichtigen LLMs, OCR und Sprachsynthese ohne Datenverlust.",
-      },
-      {
         title: "Offene Anbieter-Plugins",
         body: "Deklarative Plugin-Architektur zur Installation offizieller Plugins oder Einbindung beliebiger APIs über ZIP/Git.",
       },
@@ -902,7 +839,6 @@ const translations = {
     installExtension: "Instalar extension",
     installUserscript: "Instalar script",
     openOptions: "Abrir configuración del script",
-    fileTranslation: "Traducción de archivos",
     github: "GitHub",
     status: ["Extension", "Userscript", "APIs IA", "Reglas", "Sync"],
     installTitle: "Destinos de instalacion",
@@ -957,14 +893,6 @@ const translations = {
         body: "Sincroniza con WebDAV o KISS-Worker autoalojado manteniendo tus datos bajo control.",
       },
       {
-        title: "Traducción de archivos y libros",
-        body: "Admite análisis de fórmulas PDF, lectura y exportación bilingüe de EPUB, y Markdown o TXT.",
-      },
-      {
-        title: "IA local en el dispositivo",
-        body: "Inferencia sin conexión mediante WebGPU y Wasm con LLM ligeros, OCR y síntesis de voz sin filtración de datos.",
-      },
-      {
         title: "Plugins de API abiertos",
         body: "Arquitectura declarativa para instalar complementos oficiales de la comunidad o conectar cualquier API mediante ZIP/Git.",
       },
@@ -989,7 +917,6 @@ const translations = {
     installExtension: "Cài đặt tiện ích",
     installUserscript: "Cài đặt userscript",
     openOptions: "Mở cài đặt tập lệnh",
-    fileTranslation: "Dịch tệp",
     github: "GitHub",
     status: ["Tiện ích", "Userscript", "API AI", "Quy tắc", "Đồng bộ"],
     installTitle: "Nơi cài đặt",
@@ -1048,14 +975,6 @@ const translations = {
         body: "Đồng bộ cài đặt qua WebDAV hoặc KISS-Worker tự lưu trữ trong khi vẫn làm chủ dữ liệu.",
       },
       {
-        title: "Dịch tệp tin & sách điện tử",
-        body: "Hỗ trợ phân tích công thức PDF, đọc và xuất sách EPUB song ngữ, cùng tài liệu Markdown/TXT.",
-      },
-      {
-        title: "AI cục bộ trên thiết bị",
-        body: "Suy luận ngoại tuyến qua WebGPU và Wasm với LLM gọn nhẹ, OCR và tổng hợp giọng nói mà không lo rò rỉ dữ liệu.",
-      },
-      {
         title: "Plugin API mở",
         body: "Kiến trúc plugin khai báo để cài đặt gói chính thức hoặc kết nối bất kỳ API tùy chỉnh nào qua ZIP hoặc Git.",
       },
@@ -1080,7 +999,6 @@ const translations = {
     installExtension: "Установить расширение",
     installUserscript: "Установить userscript",
     openOptions: "Открыть настройки скрипта",
-    fileTranslation: "Перевод файлов",
     github: "GitHub",
     status: ["Расширение", "Userscript", "API ИИ", "Правила", "Синхронизация"],
     installTitle: "Варианты установки",
@@ -1137,14 +1055,6 @@ const translations = {
       {
         title: "Приватная синхронизация",
         body: "Синхронизируйте настройки через WebDAV или собственный KISS-Worker, сохраняя контроль над данными.",
-      },
-      {
-        title: "Перевод файлов и электронных книг",
-        body: "Поддерживает анализ формул в PDF, чтение и экспорт двуязычных EPUB, а также Markdown/TXT.",
-      },
-      {
-        title: "Локальный ИИ на устройстве",
-        body: "Полностью автономная работа через WebGPU и Wasm с лёгкими LLM, OCR и синтезом речи без утечки данных.",
       },
       {
         title: "Открытые плагины API",

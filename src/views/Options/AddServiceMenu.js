@@ -1,53 +1,24 @@
-import { useProviderI18n } from "../../hooks/ProviderI18n";
 import { useI18n } from "../../hooks/I18n";
 import { useState } from "react";
 import { Menu, MenuItem, Box } from "@mui/material";
 import ApiProviderIcon from "../../components/ApiProviderIcon";
 import { ChevronRightIcon } from "../../components/icons";
 import { scriptFocus } from "../../hooks/focusModality";
-import { useProviderPackages } from "../../hooks/ProviderPackages";
-import { useSetting } from "../../hooks/Setting";
 import {
-  DEFAULT_API_SETTING,
   OPT_ALL_TRANS_TYPES,
   OPT_TRANS_BUILTINAI,
-  OPT_TRANS_LOCALAI,
   OPT_TRANS_SYSTEM_TTS,
 } from "../../config/api";
-import { createServiceInstance } from "../../providers/instances";
 
+// 外部插件目录/实例创建（useProviderPackages/createServiceInstance/
+// plugin_service_interface 分类）已随插件体系删除。
 export default function AddServiceMenu({ anchorEl, onClose, onSelect }) {
-  const providerText = useProviderI18n();
   const i18n = useI18n();
   const systemServices = [
     { type: OPT_TRANS_BUILTINAI, label: i18n("plugin_built_in_ai") },
-    { type: OPT_TRANS_LOCALAI, label: i18n("local_ai_title") },
     { type: OPT_TRANS_SYSTEM_TTS, label: i18n("plugin_system_tts") },
   ];
-  const { setting } = useSetting();
-  const { packages, error } = useProviderPackages();
   const [submenu, setSubmenu] = useState(null);
-  const external = packages.flatMap((pack) =>
-    pack.manifest.services.map((service) => ({
-      pack,
-      service,
-      label: `${providerText(pack.manifest.name, pack.manifest.nameI18n)} · ${providerText(service.name, service.nameI18n)}`,
-    }))
-  );
-  for (const index of setting?.providerPlugins || []) {
-    if (packages.some((pack) => pack.id === index.pluginId)) continue;
-    for (const service of index.services || [])
-      external.push({
-        service,
-        label: i18n("plugin_restore_plugin_to_add")
-          .replace("{0}", () =>
-            providerText(index.name || index.pluginId, index.nameI18n)
-          )
-          .replace("{1}", () => providerText(service.name, service.nameI18n)),
-        missing: true,
-      });
-  }
-  external.sort((a, b) => a.label.localeCompare(b.label));
   const categories = [
     {
       label: i18n("plugin_system_services"),
@@ -61,7 +32,6 @@ export default function AddServiceMenu({ anchorEl, onClose, onSelect }) {
         (type) => !systemServices.some((entry) => entry.type === type)
       ).map((type) => ({ type, label: type })),
     },
-    { label: i18n("plugin_service_interface"), entries: external },
   ];
   const close = () => {
     setSubmenu(null);
@@ -74,21 +44,7 @@ export default function AddServiceMenu({ anchorEl, onClose, onSelect }) {
   };
   const select = async (entry) => {
     // The same parent callback handles unsaved edits and selects the added card.
-    const value = entry.pack
-      ? {
-          ...DEFAULT_API_SETTING,
-          ...createServiceInstance(
-            entry.pack.manifest,
-            entry.service.id,
-            entry.pack.implementations[entry.service.id],
-            {},
-            `Plugin_${crypto.randomUUID()}`,
-            entry.pack.resources
-          ),
-          apiName: entry.label,
-        }
-      : entry.type;
-    await onSelect(value);
+    await onSelect(entry.type);
     close();
   };
   if (!anchorEl) return null;
@@ -149,33 +105,13 @@ export default function AddServiceMenu({ anchorEl, onClose, onSelect }) {
         }}
       >
         {submenu?.entries.map((entry) => (
-          <MenuItem
-            key={entry.type || entry.label}
-            disabled={entry.missing}
-            onClick={() => select(entry)}
-            sx={{ gap: 1 }}
-          >
-            <ApiProviderIcon
-              apiType={entry.type || "Plugin"}
-              provider={
-                entry.pack
-                  ? {
-                      source: {
-                        external: true,
-                        pluginId: entry.pack.id,
-                        version: entry.pack.manifest.version,
-                      },
-                    }
-                  : undefined
-              }
-            />
+          <MenuItem key={entry.type} onClick={() => select(entry)} sx={{ gap: 1 }}>
+            <ApiProviderIcon apiType={entry.type} />
             {entry.label}
           </MenuItem>
         ))}
         {!submenu?.entries.length && (
-          <MenuItem disabled>
-            {error || i18n("plugin_no_services_available")}
-          </MenuItem>
+          <MenuItem disabled>{i18n("plugin_no_services_available")}</MenuItem>
         )}
       </Menu>
     </>

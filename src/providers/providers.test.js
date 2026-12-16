@@ -1,6 +1,5 @@
 import { createInvocation } from "./invocation";
 import { createProviderRegistry } from "./registry";
-import { createServiceInstance, projectInstanceConfig } from "./instances";
 import {
   buildChatRequest,
   parseChatResponse,
@@ -161,45 +160,6 @@ test("timeouts include pending execution and pre-aborted calls never execute", a
   expect(execute).not.toHaveBeenCalled();
 });
 
-test("shared settings and code are independent snapshots, secrets are removed from script config", () => {
-  const manifest = {
-    apiVersion: 1,
-    id: "p",
-    version: "1.0.0",
-    sharedSettings: [{ key: "apiKey", type: "password", label: "key" }],
-    services: [
-      {
-        id: "chat",
-        name: "Chat",
-        implementation: { kind: "script", entry: "chat.js" },
-        capabilities: { chat: { handler: "chat" } },
-        settings: [],
-      },
-    ],
-  };
-  const first = createServiceInstance(
-    manifest,
-    "chat",
-    "exports.chat = () => 1",
-    { apiKey: "a" },
-    "a"
-  );
-  const second = createServiceInstance(
-    manifest,
-    "chat",
-    "exports.chat = () => 2",
-    { apiKey: "b" },
-    "b"
-  );
-  manifest.services[0].capabilities.chat.handler = "changed";
-  first.pluginConfig.apiKey = "new";
-  expect(second.pluginConfig.apiKey).toBe("b");
-  expect(first.provider.capabilities.chat.handler).toBe("chat");
-  expect(projectInstanceConfig(first)).toEqual({
-    config: {},
-    secrets: { apiKey: "new" },
-  });
-});
 
 test("OpenAI responses reject truncation/refusal and streaming preserves reasoning and usage", () => {
   const request = buildChatRequest({
