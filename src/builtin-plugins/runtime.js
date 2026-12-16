@@ -5,7 +5,6 @@ import { providerError } from "../providers/capabilities";
 import { providerHelpers } from "../providers/sdk";
 import {
   OPT_TRANS_BUILTINAI,
-  OPT_TRANS_LOCALAI,
   OPT_TRANS_GOOGLE,
   OPT_TRANS_BAIDU,
   OPT_TRANS_TENCENT,
@@ -16,10 +15,8 @@ import {
   OPT_LANGS_TO_CODE,
 } from "./languageMappings";
 import { OPT_LANGS_SPEC_DEFAULT } from "../providers/sdk/languageDictionary";
-import { localHandlers } from "./local";
 import { speakNative } from "./system-speech";
 import { chatNative } from "./chat";
-import { recognizeNativeNetworkImage } from "../apis/vision";
 import {
   apiGoogleLangdetect,
   apiBaiduLangdetect,
@@ -53,7 +50,6 @@ function languageOptions(input, api, nativeOptions = {}) {
 }
 
 const handlers = {
-  ...localHandlers,
   speak: speakNative,
   async detectLanguage(input, api, ctx) {
     const detector =
@@ -291,25 +287,10 @@ export function createNativeRegistry(
     registry.registerNative(
       id,
       Object.fromEntries(
-        Object.entries(
-          id === OPT_TRANS_LOCALAI
-            ? handlers
-            : {
-                ...handlers,
-                chat: chatNative,
-                parseImage: async (input, api, ctx) => {
-                  return {
-                    ...(await recognizeNativeNetworkImage(
-                      ctx.assets.get(input.image),
-                      api,
-                      input.prompt,
-                      ctx.signal
-                    )),
-                    format: "markdown",
-                  };
-                },
-              }
-        ).filter(([name]) => definition.capabilities[name])
+        Object.entries({
+          ...handlers,
+          chat: chatNative,
+        }).filter(([name]) => definition.capabilities[name])
       )
     );
   return registry;

@@ -46,7 +46,6 @@ export const OPT_SUG_MAP = new Set(OPT_SUG_ALL);
 // --- 翻译服务提供商标识常量 ---
 export const OPT_TRANS_BUILTINAI = "BuiltinAI"; // 浏览器内置 Gemini AI 翻译
 export const OPT_TRANS_SYSTEM_TTS = "SystemTTS";
-export const OPT_TRANS_LOCALAI = "LocalAI";
 export const OPT_TRANS_GOOGLE = "Google"; // 谷歌翻译服务
 export const OPT_TRANS_GOOGLE_2 = "Google2"; // 谷歌翻译 pa 网页 API (支持大批量 HTML)
 export const OPT_TRANS_GOOGLE_CLOUD = "GoogleCloud"; // Google Cloud Translation Basic API
@@ -87,7 +86,6 @@ export const OPT_TRANS_CUSTOMIZE = "Custom"; // 自定义翻译 API
 export const OPT_ALL_TRANS_TYPES = [
   OPT_TRANS_BUILTINAI,
   OPT_TRANS_SYSTEM_TTS,
-  OPT_TRANS_LOCALAI,
   OPT_TRANS_GOOGLE,
   OPT_TRANS_GOOGLE_2,
   OPT_TRANS_GOOGLE_CLOUD,
@@ -148,7 +146,6 @@ export const API_SPE_TYPES = {
   ]),
   // 大语言模型 AI 翻译引擎
   ai: new Set([
-    OPT_TRANS_LOCALAI,
     OPT_TRANS_EPHONEAI,
     OPT_TRANS_APIMART,
     OPT_TRANS_OPENAI,
@@ -197,7 +194,6 @@ export const API_SPE_TYPES = {
   ]),
   // 支持段落聚合（批处理合并）翻译的引擎
   batch: new Set([
-    OPT_TRANS_LOCALAI,
     OPT_TRANS_AZUREAI,
     OPT_TRANS_DEEPSEEK,
     OPT_TRANS_OPENCODEGO,
@@ -226,7 +222,6 @@ export const API_SPE_TYPES = {
   ]),
   // 支持带历史会话（Context）关联的翻译引擎
   context: new Set([
-    OPT_TRANS_LOCALAI,
     OPT_TRANS_DEEPSEEK,
     OPT_TRANS_OPENCODEGO,
     OPT_TRANS_SILICONFLOW,
@@ -248,7 +243,6 @@ export const API_SPE_TYPES = {
   ]),
   // 支持流式文本返回（Server-Sent Events / Stream）的翻译引擎
   stream: new Set([
-    OPT_TRANS_LOCALAI,
     OPT_TRANS_DEEPSEEK,
     OPT_TRANS_OPENCODEGO,
     OPT_TRANS_SILICONFLOW,

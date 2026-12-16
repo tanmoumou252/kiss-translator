@@ -3,11 +3,7 @@ import { ContentCopyIcon } from "../../components/icons";
 import { useAlert } from "../../hooks/Alert";
 import ValidationInput from "../../hooks/ValidationInput";
 import { DEFAULT_HTTP_TIMEOUT } from "../../config/apiConstants";
-import {
-  isLocalAsrService,
-  declaredAsrTimestampSupport,
-  asrChunkDurationSeconds,
-} from "../../subtitle/asr/timing";
+import { asrChunkDurationSeconds } from "../../subtitle/asr/timing";
 import { localizeServiceName } from "../../providers/localization";
 import { useProviderI18n } from "../../hooks/ProviderI18n";
 import {
@@ -158,21 +154,13 @@ export function ServiceTestCard({ children, actions, timing }) {
 export function ServiceFormHeader({ api, onChange }) {
   const providerText = useProviderI18n();
   const i18n = useI18n();
-  const { setting } = useSetting();
-  const source = api.provider?.source?.external
-    ? i18n("plugin_service_interface")
-    : {
-        builtin: i18n("api_source_type_builtin"),
-        local: i18n("api_source_type_local"),
-        network: i18n("api_source_type_network"),
-      }[normalizeApiCapabilities(api).sourceType];
-  const type = api.provider?.source?.external
-    ? api.provider.source.pluginName ||
-      setting?.providerPlugins?.find(
-        (plugin) => plugin.pluginId === api.provider.source.pluginId
-      )?.name ||
-      api.provider.source.pluginId
-    : api.apiType;
+  // 外部插件来源分支已随插件体系删除。
+  const source = {
+    builtin: i18n("api_source_type_builtin"),
+    local: i18n("api_source_type_local"),
+    network: i18n("api_source_type_network"),
+  }[normalizeApiCapabilities(api).sourceType];
+  const type = api.apiType;
   return (
     <Stack
       className="kt-api-detail__header"
@@ -284,15 +272,7 @@ export function AsrDurationSetting({
   } catch {
     invalid = true;
   }
-  const local = isLocalAsrService(api);
-  const declared = declaredAsrTimestampSupport(api);
-  const support = local
-    ? declared === true
-      ? "supported"
-      : declared === false
-        ? "unsupported"
-        : "unknown"
-    : api.asrTimestampSupport || "auto";
+  const support = api.asrTimestampSupport || "auto";
   return (
     <Container {...(!inline && { spacing: 1 })}>
       <Container
@@ -321,32 +301,20 @@ export function AsrDurationSetting({
           name="asrTimestampSupport"
           label={i18n("service_asr_timestamp_support")}
           value={support}
-          disabled={local}
           SelectProps={{ native: true }}
           inputProps={{ "aria-label": i18n("service_asr_timestamp_support") }}
-          helperText={
-            local
-              ? i18n("service_asr_timestamp_local")
-              : i18n("service_asr_timestamp_external")
-          }
+          helperText={i18n("service_asr_timestamp_external")}
           onChange={(event) => {
-            if (!local) onTimestampChange?.(event.target.value);
+            onTimestampChange?.(event.target.value);
           }}
         >
-          {!local && (
-            <option value="auto">{i18n("service_asr_timestamp_auto")}</option>
-          )}
+          <option value="auto">{i18n("service_asr_timestamp_auto")}</option>
           <option value="supported">
             {i18n("service_asr_timestamp_supported")}
           </option>
           <option value="unsupported">
             {i18n("service_asr_timestamp_unsupported")}
           </option>
-          {local && support === "unknown" && (
-            <option value="unknown">
-              {i18n("service_asr_timestamp_unknown")}
-            </option>
-          )}
         </TextField>
       </Container>
       {!invalid && (

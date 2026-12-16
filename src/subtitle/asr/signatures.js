@@ -1,7 +1,6 @@
 import { resolveTerminology } from "../../libs/terminologyStorage";
 import { AsrAudioChunker } from "./audioChunks";
-import { asrChunkDurationSeconds, isLocalAsrService } from "./timing";
-import { ASR_LANGUAGE_POLICY_VERSION, isWhisperAsrService } from "./language";
+import { asrChunkDurationSeconds } from "./timing";
 
 const ignored =
   /^(?:key|apiKey|token|accessToken|password|secret|httpTimeout|timeout|fetchLimit|fetchInterval|asrTimestampSupport|asrMaxDurationSeconds)$/i;
@@ -91,12 +90,7 @@ export async function asrCacheSignatures({
     digest({
       service: serviceConfig(asrService),
       language,
-      ...(isWhisperAsrService(asrService) && {
-        languagePolicyVersion: ASR_LANGUAGE_POLICY_VERSION,
-      }),
-      ...(!isLocalAsrService(asrService || {}) && {
-        audioInput: { format: "m4a", version: 1, boundaryPaddingFrames: 2 },
-      }),
+      audioInput: { format: "m4a", version: 1, boundaryPaddingFrames: 2 },
       chunking: {
         version: 1,
         maxSamples: new AsrAudioChunker(

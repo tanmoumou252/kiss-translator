@@ -8,19 +8,8 @@ import {
   createAssetSender,
 } from "./assetPackets";
 
-// Only background-relayed internal ports reach this module. No page RPC surface.
-export function installProviderHost(
-  runtime = globalThis.chrome?.runtime,
-  invoke
-) {
-  if (!runtime?.onConnect) return;
-  runtime.onConnect.addListener((port) => {
-    if (port.name !== "kiss-provider-host-v1") return;
-    serveProviderPort(port, undefined, invoke);
-    port.postMessage({ type: "ready" });
-  });
-}
-
+// offscreen 外部宿主安装函数已随插件体系删除；
+// serveProviderPort 保留给 SystemTTS background relay。
 export function serveProviderPort(port, initialMessage, invoke) {
   let invocation;
   let disconnected = false;

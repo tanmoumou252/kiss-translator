@@ -28,11 +28,5 @@
   },
   "toggle_tranbox": {
     "message": "번역 상자 전환"
-  },
-  "image_screenshot_command": {
-    "message": "스크린샷 번역"
-  },
-  "translate_image": {
-    "message": "이미지 번역"
   }
 }

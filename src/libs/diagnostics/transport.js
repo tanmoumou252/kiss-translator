@@ -22,7 +22,7 @@ export const setDiagnosticSink = (value) => {
 export function diagnosticEnvironment() {
   if (globalThis.__KISS_CONTEXT__) return globalThis.__KISS_CONTEXT__;
   const path = globalThis.location?.pathname || "";
-  if (path.endsWith("offscreen.html")) return "offscreen";
+  // offscreen.html 宿主已随插件体系删除。
   if (path.endsWith("popup.html")) return "popup";
   if (path.endsWith("options.html")) return "options";
   return "unknown";

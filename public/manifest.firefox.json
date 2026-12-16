@@ -7,9 +7,9 @@
   "author": "Gabe<yugang2002@gmail.com>",
   "homepage_url": "https://github.com/fishjar/kiss-translator",
   "background": {
-    "page": "local-ai-background.html"
+    "scripts": ["background.js"]
   },
-  "content_security_policy": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'",
+  "content_security_policy": "script-src 'self'; object-src 'self'",
   "content_scripts": [
     {
       "js": [
@@ -58,9 +58,6 @@
     },
     "toggleStyle": {
       "description": "__MSG_toggle_style__"
-    },
-    "imageScreenshot": {
-      "description": "__MSG_image_screenshot_command__"
     },
     "openOptions": {
       "description": "__MSG_open_options__"

@@ -33,7 +33,3 @@ export function installPluginOriginRules() {
 export function refreshPluginOriginRules() {
   return getManager().refresh();
 }
-
-export function ensurePluginOriginRules(instance) {
-  return getManager().ensure(instance);
-}

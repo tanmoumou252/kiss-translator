@@ -1,10 +1,6 @@
 import { useEffect, useState } from "react";
 import { TextField, MenuItem } from "@mui/material";
 import { useI18n } from "../../hooks/I18n";
-import {
-  localTtsVoiceOptions,
-  defaultLocalTtsVoice,
-} from "../../localAi/core/ttsVoices";
 import { getSpeechVoices } from "../../libs/speech";
 import { OPT_TRANS_SYSTEM_TTS } from "../../config/apiConstants";
 
@@ -31,11 +27,10 @@ export default function TtsVoiceSelect({ api, onChange }) {
       synth?.removeEventListener("voiceschanged", refresh);
     };
   }, [system]);
-  const options = system
-    ? [{ value: "", label: "" }, ...systemVoices]
-    : localTtsVoiceOptions(api.modelRef);
+  // 本地 AI 音色路径已随删除面移除：仅保留 SystemTTS 系统语音分支。
+  const options = system ? [{ value: "", label: "" }, ...systemVoices] : [];
   if (!options.length) return null;
-  const voice = api.voice || (system ? "" : defaultLocalTtsVoice(api.modelRef));
+  const voice = api.voice || "";
   return (
     <TextField
       select

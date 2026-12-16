@@ -4,7 +4,6 @@ import Alert from "@mui/material/Alert";
 import {
   AdsClickIcon,
   ChevronLeftIcon,
-  CropRoundedIcon,
   PaletteRoundedIcon,
   SelectAllRoundedIcon,
   SettingsRoundedIcon,
@@ -45,7 +44,6 @@ import {
   MSG_TRANS_TOGGLE,
   MSG_TRANS_TOGGLE_STYLE,
   MSG_TRANSBOX_TOGGLE,
-  MSG_IMAGE_SCREENSHOT,
 } from "../../config";
 import { useI18n } from "../../hooks/I18n";
 import { useFab } from "../../hooks/Fab";
@@ -867,11 +865,6 @@ export function ContentFabContent({
       icon: SelectAllRoundedIcon,
       action: () => runAction(MSG_OPEN_TRANBOX),
       disabled: !selectionEnabled,
-    },
-    {
-      label: i18n("image_screenshot_translate", "截图翻译"),
-      icon: CropRoundedIcon,
-      action: () => runAction(MSG_IMAGE_SCREENSHOT),
     },
     {
       label: i18n("open_menu"),

@@ -1,6 +1,5 @@
 import {
   OPT_TRANS_OPENAI,
-  OPT_TRANS_LOCALAI,
   OPT_TRANS_DEEPSEEK,
   OPT_TRANS_OPENCODEGO,
   OPT_TRANS_SILICONFLOW,
@@ -22,7 +21,6 @@ import {
 // Legacy vendor SSE extraction stays compiled; common framing/translation IDs remain in the host SDK.
 export function getStreamDelta(json, apiType) {
   switch (apiType) {
-    case OPT_TRANS_LOCALAI:
     case OPT_TRANS_OPENAI:
     case OPT_TRANS_DEEPSEEK:
     case OPT_TRANS_OPENCODEGO:

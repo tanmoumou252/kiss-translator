@@ -92,24 +92,22 @@ describe("settings storage migration", () => {
   });
 
   test("existing service instances and scene choices are not supplemented by new install defaults", async () => {
+    // 删除面实例/键的清理由 C1 迁移契约测试（storage.removalMigration.test.js）
+    // 覆盖；本用例仅验证保留实例不被新装默认值补写。
     const existing = {
       version: CURRENT_SETTINGS_VERSION,
       transApis: [
         {
           apiSlug: "mine",
-          apiType: "LocalAI",
+          apiType: "OpenAI",
           apiName: "My service",
-          modelRef: "hy-mt2-1.8b",
-          device: "wasm",
         },
       ],
-      fileTranslateSetting: { pdf: { apiSlug: "mine" } },
     };
     window.localStorage.setItem(STOKEY_SETTING, JSON.stringify(existing));
     const setting = await getSettingWithDefault();
     expect(setting.transApis).toHaveLength(1);
     expect(setting.transApis[0]).toMatchObject(existing.transApis[0]);
-    expect(setting.fileTranslateSetting.pdf.apiSlug).toBe("mine");
   });
   beforeEach(() => {
     window.localStorage.clear();
@@ -580,9 +578,6 @@ describe("settings storage migration", () => {
           },
           { apiSlug: "empty", apiType: OPT_TRANS_OPENAI, vlmPromptSlug: "" },
         ],
-        fileTranslateSetting: {
-          image: { ocrGroup: "old", promptSlug: "translation" },
-        },
       };
       const serialized = JSON.stringify(oldSetting);
       window.localStorage.setItem(STOKEY_SETTING, serialized);
@@ -604,13 +599,6 @@ describe("settings storage migration", () => {
             { apiSlug: "custom", vlmPromptSlug: "mine" },
             { apiSlug: "empty", vlmPromptSlug: "" },
           ],
-          fileTranslateSetting: {
-            image: {
-              vlmPromptSlug: "",
-              ocrGroup: "old",
-              promptSlug: "translation",
-            },
-          },
         });
         if (persist) {
           expect(setItem).toHaveBeenCalled();
@@ -627,21 +615,6 @@ describe("settings storage migration", () => {
       }
     }
   );
-
-  test("preserves explicit V4 image visual references through both storage entry points", async () => {
-    const oldSetting = {
-      version: SETTINGS_VERSION_V4,
-      fileTranslateSetting: { image: { vlmPromptSlug: "mine" } },
-    };
-    window.localStorage.setItem(STOKEY_SETTING, JSON.stringify(oldSetting));
-    expect(
-      (await getSettingWithDefault()).fileTranslateSetting.image.vlmPromptSlug
-    ).toBe("mine");
-    await runDataMigration();
-    expect(
-      readStoredJson(STOKEY_SETTING).fileTranslateSetting.image.vlmPromptSlug
-    ).toBe("mine");
-  });
 
   test.each([undefined, "off", "tap", "swipe"])(
     "defaults missing touch mode to off and preserves stored %s without rewriting storage",
@@ -857,7 +830,8 @@ describe("settings storage migration", () => {
       const setting = await getSettingWithDefault();
 
       expect(setting.transApis).toHaveLength(
-        version < SETTINGS_VERSION_V4 ? savedApis.length + 2 : savedApis.length
+        // V4 迁移仅回填 SystemTTS（LocalAI 回填已随删除面移除）。
+        version < SETTINGS_VERSION_V4 ? savedApis.length + 1 : savedApis.length
       );
       savedApis.forEach((savedApi, index) => {
         const loadedApi = setting.transApis[index];

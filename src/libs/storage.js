@@ -27,7 +27,6 @@ import {
   SETTINGS_VERSION_V4,
   CURRENT_SETTINGS_VERSION,
   DEFAULT_TRANBOX_SETTING,
-  DEFAULT_IMAGE_TRANSLATE_SETTING,
   DEFAULT_MOUSE_HOVER_SETTING,
   OPT_STYLE_ALL,
   normalizeApiThinkingSettings,
@@ -537,10 +536,6 @@ const mergeSettingWithDefault = (setting) => {
       ...DEFAULT_TRANBOX_SETTING,
       ...(setting?.tranboxSetting || {}),
     },
-    imageTranslateSetting: {
-      ...DEFAULT_IMAGE_TRANSLATE_SETTING,
-      ...(setting?.imageTranslateSetting || {}),
-    },
     // 悬停/按住翻译的子设置同样补齐默认值：旧版本升级上来的设置缺少
     // 新增键（如按住触发按键、屏蔽右键菜单）时，运行时与设置界面必须
     // 得到同一个默认值，否则会出现开关显示与实际行为不一致。
@@ -579,6 +574,59 @@ export const migrateStoredSettingToV2 = async (
 
   await writeSettingBackupBeforeV2(backupSetting);
   return migrateSettingPromptsToV2(setting);
+};
+
+// --- 撤销功能面的存量设置自愈迁移（V6，契约 C1）---
+// 删除面：文件翻译 / 本地 AI / 图片翻译 / 外部插件宿主 / 版本更新检测。
+// 幂等纯函数：重复执行结果不变；transApis 缺失或非数组时跳过实例过滤。
+// 删键/删实例字面量全部收敛在函数体内（C6 豁免清单按函数体范围豁免）。
+export const migrateRemovedFeatureSettings = (setting = {}) => {
+  const removedApiTypes = new Set(["LocalAI", "Plugin"]);
+  const removedSlugPattern = /^(LocalAI-|Plugin_)/;
+  const removedTopLevelKeys = [
+    "fileTranslateSetting",
+    "imageTranslateSetting",
+    "checkUpdate",
+    "providerPlugins",
+  ];
+  const next = { ...setting };
+  if (Array.isArray(next.transApis)) {
+    const removedSlugs = new Set();
+    next.transApis = next.transApis.filter((api) => {
+      if (!api || typeof api !== "object") return true;
+      const removed =
+        removedApiTypes.has(api.apiType) ||
+        (typeof api.apiSlug === "string" &&
+          removedSlugPattern.test(api.apiSlug));
+      if (removed && typeof api.apiSlug === "string")
+        removedSlugs.add(api.apiSlug);
+      return !removed;
+    });
+    const isRemovedRef = (slug) =>
+      typeof slug === "string" &&
+      (removedSlugPattern.test(slug) || removedSlugs.has(slug));
+    if (next.subtitleSetting && typeof next.subtitleSetting === "object") {
+      next.subtitleSetting = { ...next.subtitleSetting };
+      for (const key of [
+        "asrApiSlug",
+        "summaryApiSlug",
+        "aiContextSlug",
+        "segSlug",
+        "aiDictApiSlug",
+      ]) {
+        if (isRemovedRef(next.subtitleSetting[key]))
+          next.subtitleSetting[key] = "-";
+      }
+    }
+    if (next.tranboxSetting && typeof next.tranboxSetting === "object") {
+      next.tranboxSetting = { ...next.tranboxSetting };
+      if (isRemovedRef(next.tranboxSetting.ttsApiSlug))
+        next.tranboxSetting.ttsApiSlug = "";
+    }
+  }
+  for (const key of removedTopLevelKeys) delete next[key];
+  next.version = CURRENT_SETTINGS_VERSION;
+  return next;
 };
 
 /** Return false if migration cannot persist settings; reads still reject. */
@@ -704,6 +752,8 @@ export const runDataMigration = async () => {
         await setObj(STOKEY_SETTING_BACKUP_V3_BEFORE_V4, rawSetting);
       }
       nextSetting = migrateSettingToV5(migrateSettingToV3(v2Setting));
+      // V6：撤销功能面的存量键/实例清理（幂等，随链一次完成）。
+      nextSetting = migrateRemovedFeatureSettings(nextSetting);
     }
     if (needsThemeMigration) {
       nextSetting = {
@@ -735,6 +785,10 @@ export const normalizeStoredSetting = (rawSetting) => {
     getSettingVersion(rawSetting) < CURRENT_SETTINGS_VERSION
       ? migrateSettingToV5(rawSetting)
       : rawSetting;
+
+  // V6：撤销功能面的存量键/实例清理在每次读取入口幂等应用，
+  // 保证未跑完持久化迁移的存量存储在内存路径同样自愈。
+  setting = migrateRemovedFeatureSettings(setting);
 
   if (typeof setting.darkMode === "boolean") {
     setting = { ...setting, darkMode: setting.darkMode ? "dark" : "light" };

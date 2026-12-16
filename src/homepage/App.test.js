@@ -88,7 +88,6 @@ describe("homepage video showcase", () => {
     document.body.innerHTML = `
       <a id="home-link" href="/">返回主页 / Home</a>
       <a id="options-link" href="/options.html">脚本设置 / Settings</a>
-      <a id="file-link" href="/file-translate.html">文件翻译 / File Translate</a>
     `;
     delete window.location;
     window.location = new URL(
@@ -101,15 +100,11 @@ describe("homepage video showcase", () => {
     expect(document.getElementById("options-link").getAttribute("href")).toBe(
       "/options.html"
     );
-    expect(document.getElementById("file-link").getAttribute("href")).toBe(
-      "/file-translate.html"
-    );
 
     // 场景 2：GitHub Pages 子路径部署 /kiss-translator/missing/deep
     document.body.innerHTML = `
       <a id="home-link" href="/">返回主页 / Home</a>
       <a id="options-link" href="/options.html">脚本设置 / Settings</a>
-      <a id="file-link" href="/file-translate.html">文件翻译 / File Translate</a>
     `;
     delete window.location;
     window.location = new URL(
@@ -123,9 +118,6 @@ describe("homepage video showcase", () => {
     );
     expect(document.getElementById("options-link").getAttribute("href")).toBe(
       "/kiss-translator/options.html"
-    );
-    expect(document.getElementById("file-link").getAttribute("href")).toBe(
-      "/kiss-translator/file-translate.html"
     );
   });
 });

@@ -1,8 +1,6 @@
 import fs from "fs";
 import path from "path";
 import { parseSync } from "@babel/core";
-import { LOCAL_AI_I18N } from "./locales/localAi";
-import { FILE_TRANSLATE_I18N } from "./locales/fileTranslate";
 import { RULE_EDITOR_I18N } from "./i18n.ruleEditor";
 import { SUBTITLE_PLAYGROUND_I18N } from "./locales/subtitlePlayground";
 import { TERMINOLOGY_PLAYGROUND_I18N } from "./locales/terminologyPlayground";
@@ -106,29 +104,9 @@ test("provides default text when key is not found", () => {
   expect(i18n("app_name")).not.toBe("app_name");
 });
 
-test("registers image recognition labels without loading file translation locales", () => {
-  const keys = [
-    "image_screenshot_translate",
-    "image_recognition_service",
-    "image_setting_recognition_service",
-    "recognition_service_select",
-    "recognition_with_coordinates",
-    "recognition_text_only",
-    "api_unavailable_here",
-  ];
-  for (const [locale] of UI_LANGS) {
-    const i18n = newI18n(locale);
-    for (const key of keys) {
-      expect(i18n(key, "MISSING")).not.toBe("MISSING");
-    }
-  }
-});
-
 test("all static UI translation keys are registered, including calls with a fallback", () => {
   const dictionary = {
     ...I18N,
-    ...LOCAL_AI_I18N,
-    ...FILE_TRANSLATE_I18N,
     ...RULE_EDITOR_I18N,
     ...SUBTITLE_PLAYGROUND_I18N,
     ...TERMINOLOGY_PLAYGROUND_I18N,

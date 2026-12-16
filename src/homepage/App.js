@@ -10,8 +10,6 @@ import {
   InputIcon,
   IntegrationInstructionsIcon,
   LanguageIcon,
-  MemoryIcon,
-  MenuBookIcon,
   OpenInNewIcon,
   RuleIcon,
   SettingsIcon,
@@ -50,8 +48,6 @@ const featureIcons = [
   BoltIcon,
   RuleIcon,
   SyncIcon,
-  MenuBookIcon,
-  MemoryIcon,
   ExtensionIcon,
 ];
 
@@ -294,16 +290,6 @@ function Hero({ content, tokens }) {
             sx={{ minHeight: 48 }}
           >
             {content.openOptions}
-          </Button>
-          <Button
-            component={Link}
-            href="file-translate.html"
-            variant="outlined"
-            size="large"
-            startIcon={<TranslateIcon />}
-            sx={{ minHeight: 48 }}
-          >
-            {content.fileTranslation}
           </Button>
         </Stack>
         <Stack direction="row" spacing={1} sx={{ flexWrap: "wrap", rowGap: 1 }}>

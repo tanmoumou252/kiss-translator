@@ -1187,7 +1187,9 @@ describe("TerminologyPlayground", () => {
         [...document.querySelectorAll('[role="option"]')].map((e) =>
           e.getAttribute("data-value")
         )
-      ).toEqual(["openai", "local-translate"]);
+        // 本地 AI/外部插件实例已随删除面不可用：即使存量存储残留也不再提供，
+        // 仅保留具备可用文本翻译能力的网络服务。
+      ).toEqual(["openai"]);
     } finally {
       act(() => root.unmount());
       if (previousClient === undefined) delete process.env.REACT_APP_CLIENT;

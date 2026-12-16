@@ -1,4 +1,3 @@
-import { IMAGE_JSON_CONTRACT } from "../imageResult";
 import { compactMessages } from "./messages";
 import { providerError } from "../capabilities";
 import { validateResult } from "../validation";
@@ -57,8 +56,6 @@ export function buildTextTaskMessages(task, input, descriptor = {}) {
   if (["recognizeText", "parseImage"].includes(task) && descriptor.coordinates)
     contract =
       'Return only JSON {"text":"all extracted text","format":"text","items":[{"text":"region text","poly":[[0,0],[100,0],[100,50],[0,50]]}]}. Return actual text region polygons in image pixels, never invented or whole-image fallback boxes.';
-  if (task === "parseImage" && input.protocol === "image-json")
-    contract = IMAGE_JSON_CONTRACT;
   const explicitTemplates = ["dictionary", "summarize"].includes(task);
   const pair = resolvePromptPair(input.instructions, input.userPrompt, prompt);
   let user = render(

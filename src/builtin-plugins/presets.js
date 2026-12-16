@@ -2,7 +2,6 @@ import {
   GEMINI_INTERACTIONS_URL,
   OPT_TRANS_BUILTINAI,
   OPT_TRANS_SYSTEM_TTS,
-  OPT_TRANS_LOCALAI,
   OPT_TRANS_GOOGLE,
   OPT_TRANS_GOOGLE_2,
   OPT_TRANS_GOOGLE_CLOUD,
@@ -68,12 +67,6 @@ export const NATIVE_PRESET_OVERRIDES = {
   },
   [OPT_TRANS_SYSTEM_TTS]: {
     sourceType: "builtin",
-  },
-  [OPT_TRANS_LOCALAI]: {
-    sourceType: "local",
-    vlmPromptSlug: "",
-
-    isDisabled: true,
   },
   [OPT_TRANS_GOOGLE]: {
     url: "https://translate.googleapis.com/translate_a/single",

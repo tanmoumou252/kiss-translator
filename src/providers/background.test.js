@@ -3,14 +3,11 @@ import { installProviderRelay } from "./background";
 import { getSettingWithDefault } from "../libs/storage";
 import { serveProviderPort } from "./host";
 import { STOKEY_SETTING } from "../config/storage";
-import { providerHostBusy } from "./hostLease";
-import { localAiHost } from "../libs/localAiBackground";
 jest.mock("webextension-polyfill", () => ({
   runtime: { onConnect: { addListener: jest.fn() } },
   storage: { onChanged: { addListener: jest.fn() } },
 }));
 jest.mock("../libs/storage", () => ({ getSettingWithDefault: jest.fn() }));
-jest.mock("../libs/localAiBackground", () => ({ localAiHost: jest.fn() }));
 jest.mock("./bridge", () => ({
   PROVIDER_PORT: "client",
   PROVIDER_HOST_PORT: "host",
@@ -40,13 +37,14 @@ function client() {
   connection.disconnect = jest.fn();
   return connection;
 }
+// 外部插件执行器已随插件体系删除：in-flight 会话仅存 SystemTTS 原生路径。
 function setup() {
   jest.clearAllMocks();
   getSettingWithDefault.mockResolvedValue({
     transApis: ["one", "two"].map((apiSlug) => ({
       apiSlug,
-      apiType: "Plugin",
-      provider: { implementation: { kind: "script" } },
+      apiType: "SystemTTS",
+      enabledCapabilities: ["speak"],
     })),
   });
   installProviderRelay();
@@ -56,169 +54,6 @@ function setup() {
   };
 }
 
-test("saved local ASR is hosted without external grants and disabling releases its lease", async () => {
-  const previousChrome = global.chrome;
-  const previousConnect = browser.runtime.connect;
-  const relay = setup(),
-    page = client();
-  const host = {
-    onMessage: event(),
-    onDisconnect: event(),
-    postMessage: jest.fn(),
-    disconnect: jest.fn(),
-  };
-  browser.runtime.connect = jest.fn(() => host);
-  global.chrome = { offscreen: { createDocument: jest.fn() } };
-  getSettingWithDefault.mockResolvedValue({
-    transApis: [
-      {
-        apiSlug: "local",
-        apiType: "LocalAI",
-        enabledCapabilities: ["transcribe"],
-      },
-    ],
-  });
-  try {
-    relay.connect(page);
-    page.onMessage.emit({
-      type: "start",
-      serviceId: "local",
-      capability: "transcribe",
-      input: { audio: { assetId: "test" } },
-    });
-    await flush();
-    expect(localAiHost).toHaveBeenCalledWith({ action: "ensure" });
-    expect(providerHostBusy()).toBe(true);
-    host.onMessage.emit({ type: "ready" });
-    expect(host.postMessage).toHaveBeenCalledWith(
-      expect.objectContaining({
-        instance: expect.objectContaining({ apiSlug: "local" }),
-      })
-    );
-    relay.change(
-      { [STOKEY_SETTING]: { newValue: { transApis: [] } } },
-      "local"
-    );
-    expect(page.disconnect).toHaveBeenCalled();
-    expect(providerHostBusy()).toBe(false);
-  } finally {
-    page.onDisconnect.emit();
-    global.chrome = previousChrome;
-    browser.runtime.connect = previousConnect;
-  }
-});
-
-test("local host startup failure returns a typed error and releases its lease", async () => {
-  const previousChrome = global.chrome;
-  const relay = setup(),
-    page = client();
-  global.chrome = { offscreen: { createDocument: jest.fn() } };
-  getSettingWithDefault.mockResolvedValue({
-    transApis: [{ apiSlug: "local", apiType: "LocalAI" }],
-  });
-  localAiHost.mockRejectedValueOnce(new Error("Host startup failed"));
-  try {
-    relay.connect(page);
-    page.onMessage.emit({
-      type: "start",
-      serviceId: "local",
-      capability: "transcribe",
-    });
-    await flush();
-    expect(page.postMessage).toHaveBeenCalledWith(
-      expect.objectContaining({
-        type: "error",
-        error: expect.objectContaining({ code: "HOST_STARTUP_FAILED" }),
-      })
-    );
-    expect(providerHostBusy()).toBe(false);
-  } finally {
-    page.onDisconnect.emit();
-    global.chrome = previousChrome;
-  }
-});
-
-test("a local host without a ready handshake times out without retaining its port or lease", async () => {
-  jest.useFakeTimers();
-  const previousChrome = global.chrome,
-    previousConnect = browser.runtime.connect;
-  const relay = setup(),
-    page = client();
-  const host = {
-    onMessage: event(),
-    onDisconnect: event(),
-    postMessage: jest.fn(),
-    disconnect: jest.fn(),
-  };
-  global.chrome = { offscreen: { createDocument: jest.fn() } };
-  browser.runtime.connect = jest.fn(() => host);
-  getSettingWithDefault.mockResolvedValue({
-    transApis: [{ apiSlug: "local", apiType: "LocalAI" }],
-  });
-  try {
-    relay.connect(page);
-    page.onMessage.emit({
-      type: "start",
-      serviceId: "local",
-      capability: "transcribe",
-    });
-    await flush();
-    jest.advanceTimersByTime(10000);
-    expect(page.postMessage).toHaveBeenCalledWith(
-      expect.objectContaining({
-        error: expect.objectContaining({ code: "HOST_STARTUP_FAILED" }),
-      })
-    );
-    expect(host.disconnect).toHaveBeenCalled();
-    expect(page.disconnect).toHaveBeenCalled();
-    expect(providerHostBusy()).toBe(false);
-  } finally {
-    page.onDisconnect.emit();
-    global.chrome = previousChrome;
-    browser.runtime.connect = previousConnect;
-    jest.useRealTimers();
-  }
-});
-
-test.each([
-  {
-    apiType: "LocalAI",
-    provider: {
-      apiVersion: 1,
-      source: { external: true },
-      implementation: { kind: "native", entry: "LocalAI" },
-    },
-  },
-  {
-    apiType: "LocalAI",
-    provider: {
-      apiVersion: 1,
-      implementation: { kind: "native", entry: "Other" },
-    },
-  },
-  { apiType: "Other", provider: { implementation: { kind: "native" } } },
-])(
-  "untrusted native snapshots cannot enter the local ASR host: %j",
-  async (instance) => {
-    const relay = setup(),
-      page = client();
-    getSettingWithDefault.mockResolvedValue({
-      transApis: [{ ...instance, apiSlug: "local" }],
-    });
-    relay.connect(page);
-    page.onMessage.emit({
-      type: "start",
-      serviceId: "local",
-      capability: "transcribe",
-    });
-    await flush();
-    expect(localAiHost).not.toHaveBeenCalled();
-    expect(page.postMessage).toHaveBeenCalledWith(
-      expect.objectContaining({ type: "error" })
-    );
-  }
-);
-
 test("delete one instance across pages without cancelling a different instance", async () => {
   const relay = setup();
   const pages = [client(), client(), client()];
@@ -227,6 +62,7 @@ test("delete one instance across pages without cancelling a different instance",
     page.onMessage.emit({
       type: "start",
       serviceId: index === 2 ? "two" : "one",
+      capability: "speak",
     });
   }
   await flush();
@@ -246,20 +82,23 @@ test("delete one instance across pages without cancelling a different instance",
   );
 });
 
-test("ordinary edits and renewed grants preserve in-flight snapshots; disable cancels them", async () => {
+test("ordinary edits preserve in-flight sessions; disable cancels them", async () => {
   const relay = setup();
   const page = client();
   relay.connect(page);
-  page.onMessage.emit({ type: "start", serviceId: "one" });
+  page.onMessage.emit({
+    type: "start",
+    serviceId: "one",
+    capability: "speak",
+  });
   await flush();
   relay.change(
     {
       [STOKEY_SETTING]: {
         newValue: JSON.stringify({
-          transApis: [{ apiSlug: "one", pluginConfig: { model: "changed" } }],
+          transApis: [{ apiSlug: "one", voice: "changed" }],
         }),
       },
-      "kiss-provider-grant:one": { newValue: {} },
     },
     "local"
   );
@@ -280,39 +119,16 @@ test("ordinary edits and renewed grants preserve in-flight snapshots; disable ca
   );
 });
 
-test("disabling cancels the remote host and releases its lease without a local disconnect event", async () => {
-  const previousChrome = global.chrome;
-  const relay = setup();
-  const host = client();
-  browser.runtime.connect = jest.fn(() => host);
-  global.chrome = { offscreen: { createDocument: jest.fn() } };
-  try {
-    const page = client();
-    relay.connect(page);
-    page.onMessage.emit({ type: "start", serviceId: "one" });
-    await flush();
-    expect(providerHostBusy()).toBe(true);
-    relay.change(
-      {
-        [STOKEY_SETTING]: {
-          newValue: { transApis: [{ apiSlug: "one", isDisabled: true }] },
-        },
-      },
-      "local"
-    );
-    expect(host.disconnect).toHaveBeenCalledTimes(1);
-    expect(providerHostBusy()).toBe(false);
-  } finally {
-    global.chrome = previousChrome;
-  }
-});
-
-test("legacy grant removals do not cancel active services", async () => {
+test("storage churn alone does not cancel active sessions", async () => {
   const relay = setup();
   const pages = [client(), client()];
   pages.forEach(relay.connect);
   pages.forEach((page, index) =>
-    page.onMessage.emit({ type: "start", serviceId: index ? "two" : "one" })
+    page.onMessage.emit({
+      type: "start",
+      serviceId: index ? "two" : "one",
+      capability: "speak",
+    })
   );
   await flush();
   expect(serveProviderPort).toHaveBeenCalledTimes(2);

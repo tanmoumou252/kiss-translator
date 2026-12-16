@@ -353,25 +353,7 @@ function PromptFields({
         disabled={isPreset}
       />
 
-      {formData.category === PROMPT_CATEGORY_VLM && (
-        <TextField
-          select
-          size="small"
-          label={i18n("image_result_protocol", "图片结果协议")}
-          value={formData.protocol || ""}
-          disabled={isPreset}
-          onChange={(e) =>
-            setFormData((prev) => ({ ...prev, protocol: e.target.value }))
-          }
-        >
-          <MenuItem value="">
-            {i18n("image_protocol_original", "原文文本（兼容）")}
-          </MenuItem>
-          <MenuItem value="image-json">
-            {i18n("image_protocol_json", "结构化图片结果（JSON）")}
-          </MenuItem>
-        </TextField>
-      )}
+      {/* VLM 图片结果协议选择器已随视觉能力级联删除。 */}
       {formData.category !== PROMPT_CATEGORY_VLM && (
         <Stack spacing={1}>
           <CodeField

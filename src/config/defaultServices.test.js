@@ -1,35 +1,21 @@
 import { defaultServices } from "./defaultServices";
 import { DEFAULT_API_LIST } from "./api";
-import { supportedApiCapabilities } from "./serviceSelection";
 
+// 本地 AI 预设实例已随删除面移除：扩展端仅 SystemTTS 特化，服务数与模板一致。
 test.each(["chrome", "edge", "firefox"])(
-  "%s installs ready-to-configure local services without changing templates",
+  "%s installs the default catalog with SystemTTS enabled",
   (client) => {
     const services = defaultServices(client);
-    expect(services).toHaveLength(40);
-    expect(new Set(services.map((api) => api.apiSlug)).size).toBe(40);
-    expect(services.filter((api) => !api.isDisabled)).toHaveLength(11);
-    const local = services.filter((api) => api.apiType === "LocalAI");
-    expect(local.map((api) => [api.modelRef, api.device])).toEqual([
-      ["laya-multilingual-int8", "webgpu"],
-      ["whisper-small-timestamped", "webgpu"],
-      ["ppocr-v6-medium", "webgpu"],
-      ["paddleocr-vl-1.6-onnx-q8", "webgpu"],
-      ["hy-mt2-1.8b", "webgpu"],
-      ["pp-doclayout-v3-onnx", "wasm"],
-    ]);
-    for (const api of local) {
-      expect(api.enabledCapabilities).toEqual(supportedApiCapabilities(api));
-      expect(api.enabledCapabilities.length).toBeGreaterThan(0);
-    }
+    expect(services).toHaveLength(DEFAULT_API_LIST.length);
+    expect(new Set(services.map((api) => api.apiSlug)).size).toBe(
+      DEFAULT_API_LIST.length
+    );
+    expect(services.filter((api) => !api.isDisabled)).toHaveLength(5);
+    expect(services.some((api) => api.apiType === "LocalAI")).toBe(false);
     expect(services.find((api) => api.apiType === "SystemTTS")).toMatchObject({
       isDisabled: false,
       enabledCapabilities: ["speak"],
     });
-    expect(DEFAULT_API_LIST).toHaveLength(35);
-    expect(
-      DEFAULT_API_LIST.find((api) => api.apiType === "LocalAI").modelRef
-    ).toBe("");
   }
 );
 

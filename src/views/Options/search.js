@@ -19,7 +19,6 @@ export const SETTINGS_SEARCH_KEYS = {
     "translate_variants",
     "parse_latex",
     "log_level",
-    "check_update",
     "skip_langs",
     "hide_fab_button",
     "fab_half_hide",
@@ -254,7 +253,6 @@ export const SETTINGS_SEARCH_KEYS = {
     "terminology_playground",
   ],
   about: [
-    "settings_check_updates",
     "settings_project_website",
     "settings_project_details",
   ],

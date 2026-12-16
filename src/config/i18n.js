@@ -11,7 +11,6 @@ import { TOUCH_I18N } from "./i18n.touch";
 
 import { SETTINGS_I18N } from "./locales/settings";
 import { ASR_I18N } from "./locales/asr";
-import { IMAGE_TRANSLATE_I18N } from "./locales/imageTranslate";
 import { RU_I18N } from "./i18n.ru";
 
 export const UI_LANGS = [
@@ -34,7 +33,89 @@ export const I18N = {
   ...SETTINGS_I18N,
   ...ASR_I18N,
   ...PROVIDER_PLUGINS_I18N,
-  ...IMAGE_TRANSLATE_I18N,
+  // 由 locales/localAi.js 迁移的保留键（步骤 4）：本地 AI 字典整体删除后，
+  // 以下键仍被保留面消费（prompt.js 分类/预设名、ServiceForm 来源类型、
+  // YouTubeSubtitleList 总结等待文案）。local_ai_llm_collapse_prompt 与
+  // api_local_model_not_installed 因唯一消费方 ProviderPlugins.js 属删除面，不迁移。
+  prompt_category_vlm: {
+    zh: "视觉解析（VLM）",
+    en: "Visual parsing (VLM)",
+    zh_TW: "視覺解析（VLM）",
+    ja: "視覚解析（VLM）",
+    ko: "시각 분석(VLM)",
+    tr: "Görsel analiz (VLM)",
+    vi: "Phân tích hình ảnh (VLM)",
+    ru: "Визуальный анализ (VLM)",
+  },
+  preset_prompt_vlm_document: {
+    zh: "视觉解析（Markdown）",
+    en: "Visual parsing (Markdown)",
+    zh_TW: "視覺解析（Markdown）",
+    ja: "視覚解析（Markdown）",
+    ko: "시각 분석(Markdown)",
+    tr: "Görsel analiz (Markdown)",
+    vi: "Phân tích hình ảnh (Markdown)",
+    ru: "Визуальный анализ (Markdown)",
+  },
+  api_source_type_builtin: {
+    zh: "内置",
+    en: "Built-in",
+    zh_TW: "內建",
+    ja: "組み込み",
+    ko: "내장",
+    tr: "Yerleşik",
+    vi: "Tích hợp",
+  },
+  api_source_type_local: {
+    zh: "本地",
+    en: "Local",
+    zh_TW: "本地",
+    ja: "ローカル",
+    ko: "로컬",
+    tr: "Yerel",
+    vi: "Cục bộ",
+  },
+  api_source_type_network: {
+    zh: "网络",
+    en: "Network",
+    zh_TW: "網路",
+    ja: "ネットワーク",
+    ko: "네트워크",
+    tr: "Ağ",
+    vi: "Mạng",
+  },
+  summary_waiting_subtitles: {
+    zh: "等待字幕加载完成后再生成总结...",
+    en: "Waiting for subtitles to finish loading before generating summary...",
+    zh_TW: "等待字幕載入完成後再產生總結...",
+    ja: "字幕の読み込みが完了するのを待ってから要約を生成します...",
+    ko: "자막 로드가 완료된 후 요약을 생성합니다...",
+    tr: "Özet oluşturulmadan önce altyazıların yüklenmesi bekleniyor...",
+    vi: "Đang đợi phụ đề tải xong trước khi tạo tóm tắt...",
+    ru: "Ожидание завершения загрузки субтитров перед генерацией выжимки...",
+  },
+  // 由 locales/fileTranslate.js 迁移（步骤 5/6）：迁移后的共享控件
+  // ServiceTranslateControls 消费的键。
+  api_unavailable_here: {
+    zh: "当前不可用",
+    en: "unavailable here",
+    zh_TW: "當前不可用",
+    ja: "ここでは利用不可",
+    ko: "여기서 사용 불가",
+    tr: "burada kullanılamıyor",
+    vi: "không khả dụng ở đây",
+    ru: "здесь недоступно",
+  },
+  scene_prompt_follow_api: {
+    zh: "跟随接口",
+    en: "Follow API",
+    zh_TW: "跟隨介面",
+    ja: "API に従う",
+    ko: "API 따르기",
+    tr: "API'yi Takip Et",
+    vi: "Theo API",
+    ru: "По API",
+  },
   app_name: {
     zh: `简约翻译`,
     en: `KISS Translator`,
@@ -215,24 +296,6 @@ export const I18N = {
     ko: `텍스트 번역`,
     tr: `Metin çevirisi`,
     vi: "Dịch văn bản",
-  },
-  version_warning: {
-    zh: `当前版本 (v{0}) 不是最新版本 (v{1})，可以等待自动升级或手动`,
-    en: `Current version (v{0}) is not the latest version (v{1}). You can wait for auto-update or manually `,
-    zh_TW: `當前版本 (v{0}) 不是最新版本 (v{1})，可以等待自動升級或手動`,
-    ja: `現在のバージョン (v{0}) は最新バージョン (v{1}) ではありません。自動更新を待つか、手動で`,
-    ko: `현재 버전(v{0})은 최신 버전(v{1})이 아닙니다. 자동 업데이트를 기다리거나 수동으로 `,
-    tr: `Mevcut sürüm (v{0}), en son sürüm (v{1}) değildir. Otomatik güncellemeyi bekleyebilir veya manuel olarak güncelleyebilirsiniz `,
-    vi: "Current version (v{0}) is not the latest version (v{1}). You can wait for auto-update or manually ",
-  },
-  download_update: {
-    zh: `下载更新`,
-    en: `download update`,
-    zh_TW: `下載更新`,
-    ja: `アップデートをダウンロード`,
-    ko: `업데이트 다운로드`,
-    tr: `Güncellemeyi Indir`,
-    vi: "tải bản cập nhật",
   },
   fetch_limit: {
     zh: `最大并发请求数量 (1-100)`,
@@ -4196,33 +4259,6 @@ export const I18N = {
     ko: `GPLv3 라이선스로 공개된 오픈 소스입니다.`,
     tr: `GPLv3 lisansı altında açık kaynaklıdır.`,
     vi: `Mã nguồn mở theo giấy phép GPLv3.`,
-  },
-  settings_check_updates: {
-    zh: `检查更新`,
-    en: `Check for updates`,
-    zh_TW: `檢查更新`,
-    ja: `更新を確認`,
-    ko: `업데이트 확인`,
-    tr: `Güncellemeleri denetle`,
-    vi: `Kiểm tra cập nhật`,
-  },
-  check_update: {
-    zh: `检查更新`,
-    en: `Check for updates`,
-    zh_TW: `檢查更新`,
-    ja: `更新を確認`,
-    ko: `업데이트 확인`,
-    tr: `Güncellemeleri denetle`,
-    vi: `Kiểm tra cập nhật`,
-  },
-  check_update_helper: {
-    zh: `进入设置页面时自动检查是否有新版本`,
-    en: `Automatically check for new versions when opening settings`,
-    zh_TW: `進入設定頁面時自動檢查是否有新版本`,
-    ja: `設定ページを開いたときに新しいバージョンを自動的に確認する`,
-    ko: `설정 페이지를 열 때 새 버전을 자동으로 확인합니다`,
-    tr: `Ayarlar açıldığında yeni sürümleri otomatik olarak denetle`,
-    vi: `Tự động kiểm tra phiên bản mới khi mở trang cài đặt`,
   },
   settings_project_website: {
     zh: `项目网站`,

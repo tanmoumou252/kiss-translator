@@ -1,5 +1,4 @@
 import { serviceInvocationOptions } from "./timeout";
-import { invokeInstance } from "./runtime";
 import { createInvocation } from "./invocation";
 import { createAssetStore } from "./transport";
 import { invokeBridgedService } from "./bridgeInvocation";
@@ -82,5 +81,8 @@ export function invokeService(instance, capability, input, options = {}) {
     }, options);
     return { ...invocation, assets };
   }
-  return invokeInstance(instance, capability, input, options);
+  // 外部插件执行器（invokeInstance）已随插件体系删除。
+  throw Object.assign(new Error("Plugin service is unavailable."), {
+    code: "SERVICE_UNAVAILABLE",
+  });
 }

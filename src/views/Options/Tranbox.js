@@ -35,7 +35,6 @@ import {
 } from "../../config";
 import ShortcutInput from "./ShortcutInput";
 import ServiceSelect from "./ServiceSelect";
-import LocalServiceNotice from "../../components/ExtensionLocalServiceNotice";
 import ScenePromptSelect from "./ScenePromptSelect";
 import { useCallback, useMemo } from "react";
 import { limitNumber } from "../../libs/utils";
@@ -316,12 +315,6 @@ export default function Tranbox() {
                 ]}
               />
             </SettingsRow>
-            <LocalServiceNotice
-              apis={dictionaryApis.filter(
-                (api) => api.apiSlug === aiDictApiSlug
-              )}
-              i18n={i18n}
-            />
             <SettingsRow
               label={i18n("auto_fav_word")}
               description={i18n("settings_auto_favorite_description")}
@@ -444,13 +437,6 @@ export default function Tranbox() {
                     </MenuItem>
                   ))}
                 </TextField>
-                <LocalServiceNotice
-                  apis={ttsApis.filter(
-                    (api) => api.apiSlug === tranboxSetting.ttsApiSlug
-                  )}
-                  i18n={i18n}
-                  sx={{ mt: 1 }}
-                />
               </Grid>
               <Grid item xs={12} sm={12} md={6} lg={6}>
                 <TextField

@@ -331,7 +331,7 @@ class ChromeSummarizer {
             } catch (_) {}
 
             throw new Error(
-              "Chrome 内置大模型正在下载中（体积约 1.5GB ~ 2GB）。您可在 chrome://components 查看 'Optimization Guide On Device Model' 下载状态；若需立即生成总结，建议前往【字幕翻译设置】选用网络大模型或 LocalAI"
+              "Chrome 内置大模型正在下载中（体积约 1.5GB ~ 2GB）。您可在 chrome://components 查看 'Optimization Guide On Device Model' 下载状态；若需立即生成总结，建议前往【字幕翻译设置】选用网络大模型"
             );
           }
           if (avail === "after-download" || avail === "downloadable") {

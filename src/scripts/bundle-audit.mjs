@@ -96,8 +96,6 @@ export async function inspectBundle(root, { runtime = false } = {}) {
         errors.push(`Missing resource: ${name} -> ${ref}`);
     }
   }
-  if (runtime && !files.some((f) => f.name === "offscreen.js"))
-    errors.push("Missing offscreen.js");
   const byName = new Map(files.map((f) => [f.name, f.bytes]));
   for (const [page, scripts] of Object.entries(pages)) {
     pages[page] = {
@@ -110,11 +108,7 @@ export async function inspectBundle(root, { runtime = false } = {}) {
   }
   const groups = {};
   for (const file of files) {
-    const group = /^(?:local-ai\/|offscreen\.)/.test(file.name)
-      ? "local-ai"
-      : /\.js$/.test(file.name)
-        ? "webpack"
-        : "static";
+    const group = /\.js$/.test(file.name) ? "webpack" : "static";
     groups[group] = (groups[group] || 0) + file.bytes;
   }
   return {
@@ -166,10 +160,7 @@ export async function auditRelease(root, destination) {
     report.dependencies[name] = installed.version;
   }
   report.moduleReports = [];
-  for (const name of [
-    "tmp/build-analysis/chrome-webpack.json",
-    ".local-ai-build/.modules.json",
-  ]) {
+  for (const name of ["tmp/build-analysis/chrome-webpack.json"]) {
     const text = await fs.readFile(name, "utf8").catch(() => null);
     if (text) {
       const output = path.basename(name).replace(/^\./, "rollup-");

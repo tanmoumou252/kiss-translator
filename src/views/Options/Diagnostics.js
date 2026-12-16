@@ -406,17 +406,6 @@ export default function Diagnostics() {
                       : ""}
                   </Typography>
                 )}
-                {!record.request &&
-                  record.module === "local-ai" &&
-                  record.context.method && (
-                    <Typography variant="body2">
-                      {i18n("diagnostics_internal")}: {record.context.service}.
-                      {record.context.method}
-                      {record.context.modelId
-                        ? ` · ${record.context.modelId}`
-                        : ""}
-                    </Typography>
-                  )}
                 {record.resultSummary && (
                   <Typography variant="body2" sx={{ overflowWrap: "anywhere" }}>
                     {JSON.stringify(record.resultSummary)}

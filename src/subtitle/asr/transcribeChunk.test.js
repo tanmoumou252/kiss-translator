@@ -110,31 +110,6 @@ test("genuine zero-duration words retain their text and original time points", a
   expect(result.events.map((event) => event.segs[0].utf8).join("")).toBe(text);
 });
 
-test("compiled local ASR uses the privileged bridge rather than a page BroadcastChannel", async () => {
-  invokeBridgedService.mockReturnValue({
-    cancel: jest.fn(),
-    result: Promise.resolve({ text: "local speech" }),
-  });
-  await expect(
-    transcribeAudioChunk(
-      {
-        apiType: "LocalAI",
-        apiSlug: "local",
-        modelRef: "sensevoice-small",
-        enabledCapabilities: ["transcribe"],
-      },
-      chunk
-    )
-  ).resolves.toMatchObject({ timingSource: "audio-chunk" });
-  expect(invokeService).not.toHaveBeenCalled();
-  expect(invokeBridgedService).toHaveBeenCalledWith(
-    "local",
-    "transcribe",
-    expect.any(Object),
-    expect.objectContaining({ signal: undefined })
-  );
-});
-
 test("an independent M4A accepts optional timestamps and maps every sentence to global video time", async () => {
   const cancel = jest.fn();
   let assets;
@@ -396,54 +371,6 @@ test("optional genuine progress events are forwarded without requiring a streami
   });
   await transcribeAudioChunk(service, chunk, { onProgress });
   expect(onProgress).toHaveBeenCalledWith({ type: "progress", progress: 0.5 });
-});
-
-test.each([undefined, 30, 600])(
-  "local ASR forwards configured timeout %s instead of the bridge default",
-  async (httpTimeout) => {
-    invokeBridgedService.mockReturnValue({
-      cancel: jest.fn(),
-      result: Promise.resolve({ text: "speech" }),
-    });
-    await transcribeAudioChunk(
-      {
-        apiType: "LocalAI",
-        apiSlug: "local",
-        modelRef: "whisper-small-timestamped",
-        enabledCapabilities: ["transcribe"],
-        httpTimeout,
-      },
-      chunk
-    );
-    const options = invokeBridgedService.mock.calls.at(-1)[3];
-    expect(options.timeoutMs).toBe((httpTimeout ?? 120) * 1000);
-    expect(options.deadlineAt).toBeGreaterThan(Date.now());
-  }
-);
-
-test("local ASR retains WAV and does not prepare compressed media", async () => {
-  const prepareAudio = jest.fn();
-  invokeBridgedService.mockImplementation(
-    (slug, capability, input, options) => {
-      expect(input.audio.mimeType).toBe("audio/wav");
-      expect(input.audio.filename).toBe("input.wav");
-      expect(options.assets.get(input.audio).size).toBe(
-        44 + chunk.audio.length * 2
-      );
-      return { result: Promise.resolve({ text: "local" }), cancel: jest.fn() };
-    }
-  );
-  await transcribeAudioChunk(
-    {
-      apiType: "LocalAI",
-      apiSlug: "local",
-      modelRef: "sensevoice-small",
-      enabledCapabilities: ["transcribe"],
-    },
-    chunk,
-    { prepareAudio }
-  );
-  expect(prepareAudio).not.toHaveBeenCalled();
 });
 
 test("M4A frame padding offsets and clamps segment and word timestamps to the logical block", async () => {

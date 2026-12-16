@@ -1,7 +1,5 @@
 import { act } from "react";
 import { KISS_UI_SELECTOR } from "./kissUi";
-import { ImageHoverDetector } from "./imageTranslate/imageHoverDetector";
-import { ImageSourceHighlight } from "./imageTranslate/imageSourceHighlight";
 import {
   RuleHighlights,
   isEditorElement,
@@ -11,7 +9,8 @@ import {
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 jest.mock("./msg", () => ({ sendBgMsg: jest.fn() }));
 
-test("real image UI roots and rule highlights are excluded independently of notranslate", () => {
+// 图片翻译 UI 根已随删除面移除；本闸保留规则高亮宿主与 notranslate 的独立性断言。
+test("rule highlight roots are excluded independently of notranslate", () => {
   const originalObserver = global.IntersectionObserver;
   const originalResizeObserver = global.ResizeObserver;
   global.IntersectionObserver = class {
@@ -20,28 +19,10 @@ test("real image UI roots and rule highlights are excluded independently of notr
     disconnect() {}
   };
   global.ResizeObserver = global.IntersectionObserver;
-  const image = document.createElement("img");
-  image.getBoundingClientRect = () => ({
-    top: 0,
-    left: 0,
-    width: 200,
-    height: 100,
-  });
-  document.body.append(image);
-  let hover;
   let highlights;
-  const source = new ImageSourceHighlight();
   try {
-    act(() => {
-      hover = new ImageHoverDetector({ setting: {}, rule: {} });
-    });
-    source.highlight(image);
     highlights = new RuleHighlights();
-    const roots = [
-      document.querySelector(".kt-image-hover-root"),
-      document.querySelector(".kt-image-source-highlight"),
-      highlights.host,
-    ];
+    const roots = [highlights.host];
     for (const root of roots) {
       root.classList.remove("notranslate");
       expect(root.matches(KISS_UI_SELECTOR)).toBe(true);
@@ -58,10 +39,7 @@ test("real image UI roots and rule highlights are excluded independently of notr
     expect(isEditorElement(page)).toBe(false);
     page.remove();
   } finally {
-    act(() => hover?.destroy());
-    source.clear();
     highlights?.destroy();
-    image.remove();
     global.IntersectionObserver = originalObserver;
     global.ResizeObserver = originalResizeObserver;
   }

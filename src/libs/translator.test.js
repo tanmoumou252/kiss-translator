@@ -4473,7 +4473,7 @@ describe("Translator rule styles", () => {
       "never preserves plugin UI even with broad keepSelector: %j",
       async (mode) => {
         document.body.innerHTML =
-          '<main id="root"><p>Alpha <code data-kiss-ui>Plugin secret</code> beta.</p><div class="kt-image-hover-root"><p>Hover secret</p></div><div class="kiss-player-feedback"><p>Subtitle secret</p></div></main>';
+          '<main id="root"><p>Alpha <code data-kiss-ui>Plugin secret</code> beta.</p><div class="kiss-player-feedback"><p>Subtitle secret</p></div></main>';
         const translator = createTranslator({
           ...mode,
           keepSelector: "code, div",

@@ -1,16 +1,12 @@
 import {
   PROVIDER_CAPABILITIES,
   providerError,
-  supportedCapabilities,
   validateEnabledCapabilities,
 } from "./capabilities";
 import { providerHelpers } from "./sdk";
-import { selectedPluginPrompt, validateDefaultPrompts } from "./defaultPrompts";
 
-import {
-  assertPluginCompatibility,
-  pluginCompatibilityFields,
-} from "./compatibility";
+// createServiceInstance 及外部插件提示词依赖已随插件体系删除；
+// 保留共享校验导出（validateConfig/isSettingVisible/validateServiceConfig/projectInstanceConfig）。
 
 const copy = (value) => JSON.parse(JSON.stringify(value));
 const forbidden = new Set(["__proto__", "constructor", "prototype"]);
@@ -152,133 +148,6 @@ export function validateFieldCapabilities(service, fields, permissions = {}) {
   }
 }
 
-/** Copies a definition into an independent instance. No template lookup at invocation time. */
-export function createServiceInstance(
-  manifest,
-  serviceId,
-  implementation,
-  values,
-  apiSlug,
-  resources = {},
-  enabledCapabilities
-) {
-  if (
-    Object.hasOwn(manifest, "manifestVersion") ||
-    Object.hasOwn(manifest, "rulesVersion") ||
-    !apiSlug
-  ) {
-    throw providerError(
-      "INVALID_MANIFEST",
-      "Unsupported manifest/SDK or missing instance ID."
-    );
-  }
-  assertPluginCompatibility(manifest);
-  const service = manifest.services.find((item) => item.id === serviceId);
-  if (
-    !service ||
-    !["script", "declarative"].includes(service.implementation.kind)
-  ) {
-    throw providerError(
-      "INVALID_MANIFEST",
-      "External service implementation must be script or declarative."
-    );
-  }
-  const capabilities = copy(service.capabilities);
-  validateDefaultPrompts(service);
-  validateCapabilities(capabilities, { external: true });
-  const fields = mergeSettingFields(manifest.sharedSettings, service.settings);
-  validateModels(service, fields);
-  validatePermissions(manifest.permissions, fields);
-  validateFieldCapabilities(service, fields, manifest.permissions);
-  const provider = {
-    ...pluginCompatibilityFields(manifest),
-    apiVersion: manifest.apiVersion,
-    id: service.id,
-    name: service.name,
-    ...(service.nameI18n && { nameI18n: copy(service.nameI18n) }),
-    implementation: copy(service.implementation),
-    capabilities,
-    settings: fields,
-    ...(service.defaultPrompts && {
-      defaultPrompts: copy(service.defaultPrompts),
-    }),
-    ...(service.modelField && { modelField: service.modelField }),
-    ...(service.allowCustomModel !== undefined && {
-      allowCustomModel: service.allowCustomModel,
-    }),
-    ...(service.models && {
-      models: copy(service.models),
-      modelField: service.modelField || "model",
-    }),
-    permissions: copy(manifest.permissions || {}),
-    ...(Object.keys(resources).length && { resources: copy(resources) }),
-    source: {
-      pluginId: manifest.id,
-      pluginName: manifest.name,
-      ...(manifest.nameI18n && { pluginNameI18n: copy(manifest.nameI18n) }),
-      serviceId,
-      version: manifest.version,
-      external: true,
-    },
-  };
-  if (service.implementation.kind === "script") {
-    if (typeof implementation !== "string" || !implementation.trim())
-      throw providerError("INVALID_MANIFEST", "Missing script source.");
-    provider.code = implementation;
-  } else provider.rules = copy(implementation);
-  const candidate = {
-    provider,
-    pluginConfig: {
-      ...Object.fromEntries(
-        fields
-          .filter((field) => field.defaultValue !== undefined)
-          .map((field) => [field.key, field.defaultValue])
-      ),
-      ...values,
-    },
-  };
-  const modelField = service.modelField || "model";
-  if (
-    candidate.pluginConfig[modelField] === undefined &&
-    service.models?.length
-  )
-    candidate.pluginConfig[modelField] = service.models[0].id;
-  const enabled = validateEnabledCapabilities(
-    candidate,
-    enabledCapabilities ?? supportedCapabilities(candidate)
-  );
-  // Adding selects an editable instance immediately. Required values are checked
-  // when saving/executing, rather than blocking creation of its snapshot.
-  const config = {
-    ...candidate.pluginConfig,
-    ...validateConfig(
-      fields
-        .filter((field) => isSettingVisible(field, enabled))
-        .map((field) => ({ ...field, required: false })),
-      candidate.pluginConfig,
-      provider
-    ),
-  };
-  return {
-    apiSlug,
-    apiName: service.name,
-    apiType: "Plugin",
-    sourceType: "network",
-    isDisabled: false,
-    // Choose presets at creation so inherited form fields cannot hide defaults.
-    // Existing instances retain their saved references and inline templates.
-    batchPromptSlug: selectedPluginPrompt({ provider }, "batch")?.slug || "",
-    nobatchPromptSlug:
-      selectedPluginPrompt({ provider }, "nobatch")?.slug || "",
-    dictPromptSlug:
-      selectedPluginPrompt({ provider }, "dictionary")?.slug || "",
-    subtitlePromptSlug: "",
-    vlmPromptSlug: "",
-    provider,
-    pluginConfig: config,
-    enabledCapabilities: enabled,
-  };
-}
 
 export function projectInstanceConfig(instance) {
   const config = { ...instance.pluginConfig };

@@ -28,11 +28,5 @@
   },
   "toggle_tranbox": {
     "message": "Chuyển đổi Hộp Dịch"
-  },
-  "image_screenshot_command": {
-    "message": "Dịch ảnh chụp màn hình"
-  },
-  "translate_image": {
-    "message": "Dịch hình ảnh"
   }
 }

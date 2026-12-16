@@ -13,7 +13,6 @@ import {
   OPT_TRANS_TENCENT,
   OPT_TRANS_VOLCENGINE,
   OPT_TRANS_QWENMT,
-  OPT_TRANS_LOCALAI,
   OPT_TRANS_EPHONEAI,
   OPT_TRANS_APIMART,
   OPT_TRANS_OPENAI,
@@ -120,24 +119,6 @@ function parseVolcengineResponse(res) {
 function parseQwenmtResponse(res) {
   const content = res?.choices?.[0]?.message?.content;
   return typeof content === "string" ? [[content]] : [];
-}
-
-function parseLocalaiResponse(
-  res,
-  { texts, history, userMsg, useBatchFetch, batchProtocol, textFormat },
-  { parseAIRes, alignBatchTranslations }
-) {
-  const message = res?.choices?.[0]?.message;
-  const parsed = parseAIRes(
-    message?.content,
-    useBatchFetch,
-    batchProtocol,
-    textFormat
-  );
-  if (alignBatchTranslations(parsed, texts.length).length !== texts.length)
-    throw new Error("Local translation returned incomplete segments");
-  if (history && userMsg) history.addPair(userMsg, message);
-  return parsed;
 }
 
 function parseEphoneaiResponse(
@@ -268,7 +249,6 @@ export const nativeResponseParsers = {
   [OPT_TRANS_TENCENT]: parseTencentResponse,
   [OPT_TRANS_VOLCENGINE]: parseVolcengineResponse,
   [OPT_TRANS_QWENMT]: parseQwenmtResponse,
-  [OPT_TRANS_LOCALAI]: parseLocalaiResponse,
   [OPT_TRANS_EPHONEAI]: parseEphoneaiResponse,
   [OPT_TRANS_APIMART]: parseEphoneaiResponse,
   [OPT_TRANS_OPENAI]: parseEphoneaiResponse,

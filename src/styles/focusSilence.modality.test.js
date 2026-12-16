@@ -1,27 +1,11 @@
 // 焦点环治理闸·模态接线层：M3Theme 根须安装焦点模态，FilledInput 的
 // focused 基线与两种抑制半闸（指针静默 / aria-expanded 展开态）在场且
-// 保底色；多选去染色双闸须真实命中行载体并保持闸序；FileTranslate 域
-// 走模态单源注入。本闸断言的实现在焦点模态提交中兑现，晚于基座规则闸。
-import React, { act } from "react";
-import { createRoot } from "react-dom/client";
+// 保底色；多选去染色双闸须真实命中行载体并保持闸序。FileTranslate 域
+// 的模态接线闸随文件翻译域整体删除移除。
+// 本闸断言的实现在焦点模态提交中兑现，晚于基座规则闸。
 import { readFileSync } from "fs";
 import path from "path";
 import { FOCUS_SILENT_CSS, M3_GLOBAL_CSS } from "./m3";
-import { FileTranslationProvider } from "../views/FileTranslate/State";
-
-// 桩形态经 jest.mock 工厂闭包注入：Provider 挂载期的 client 接线在 jsdom
-// 内不建立真实连接，本闸只核作用域挂载行为。
-const mockClientInstance = {
-  connect: () => {},
-  request: () => Promise.resolve({}),
-  subscribe: () => () => {},
-  dispose: () => {},
-};
-
-jest.mock("../fileTranslation/client", () => {
-  const actual = jest.requireActual("../fileTranslation/client");
-  return { ...actual, getFileClient: () => mockClientInstance };
-});
 
 const SRC = path.resolve(__dirname, "..");
 
@@ -253,54 +237,5 @@ describe("focus modality wiring gate", () => {
     expect(optSelHover).toBeDefined();
     expect(optSelHover).toContain("currentColor 8%");
     expect(optSelHover).not.toContain("data-kt-focus-silent");
-  });
-
-  test("FileTranslate domain wires focus silence (State.js gate)", () => {
-    const state = readFileSync(
-      path.join(SRC, "views", "FileTranslate", "State.js"),
-      "utf8"
-    );
-    // 域内必须通过共享持有计数安装模态监听（唯一挂载点缺口的回归锁）。
-    expect(state).toContain("retainFocusModality");
-    expect(state).toContain("releaseFocusModality");
-    // 域内必须注入抑制规则单源导出（不得域内复刻第二份规则串）。
-    expect(state).toContain("FOCUS_SILENT_CSS");
-    expect(state.indexOf("FOCUS_SILENT_CSS")).toBeGreaterThan(-1);
-    // 单源守恒：M3_GLOBAL_CSS 必须含 FOCUS_SILENT_CSS 本体而非复刻。
-    expect(M3_GLOBAL_CSS).toContain(FOCUS_SILENT_CSS);
-    // 作用域闸回归锁：State.js 必须把 kt-focus-silent-scope 挂到
-    // document.body（isExtensionUiEvent 的命中凭据；MUI Portal 内容祖先链
-    // 只到 body，#root 内 wrapper 无法命中 Portal 菜单项），且严禁改挂
-    // .kt-m3-root（m3.js 根规则会整体注入本域）、严禁恢复 #root 内
-    // wrapper 形态（Portal 逃逸缺陷的旧根因）。
-    expect(state).toContain('classList.add("kt-focus-silent-scope")');
-    expect(state).not.toContain('className="kt-m3-root"');
-    expect(state).not.toContain('className="kt-focus-silent-scope"');
-  });
-
-  test("the silent scope lands on document.body after mounting the provider", () => {
-    // 行为断言：作用域确实挂在 document.body 上（而非其他元素），挂载
-    // 即在场、卸载即移除——与源码形态闸双保险。
-    const container = document.createElement("div");
-    document.body.appendChild(container);
-    const root = createRoot(container);
-    try {
-      act(() => {
-        root.render(
-          <FileTranslationProvider>
-            <div />
-          </FileTranslationProvider>
-        );
-      });
-      expect(document.body.classList.contains("kt-focus-silent-scope")).toBe(
-        true
-      );
-      act(() => root.unmount());
-      expect(document.body.classList.contains("kt-focus-silent-scope")).toBe(
-        false
-      );
-    } finally {
-      container.remove();
-    }
   });
 });

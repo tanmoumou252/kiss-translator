@@ -1,11 +1,10 @@
-import { providerError, supportsProviderCapability } from "./capabilities";
-import { assertPluginCompatibility } from "./compatibility";
-import { validatePermissions, validateServiceConfig } from "./instances";
+import { providerError } from "./capabilities";
+
+// collectPluginOriginEntries（外部插件 Origin 重写）已随插件体系删除；
+// 保留用户 orilist 的 Origin 规则安装/刷新链路。
 
 export const ORIGIN_RULE_START_ID = 10000;
 const ORIGIN_RULE_END_ID = 19999;
-const escapeRegex = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-const signature = (rules) => JSON.stringify(rules);
 
 function userEntryKey(value) {
   try {
@@ -25,64 +24,7 @@ function userEntryKey(value) {
   return `pattern:${value}`;
 }
 
-/** Rebuild provenance from snapshots; removing one contributor cannot remove another. */
-export function collectPluginOriginEntries(apis = []) {
-  const entries = new Map();
-  for (const api of apis) {
-    const provider = api?.provider;
-    if (
-      !provider?.source?.external ||
-      typeof api.apiSlug !== "string" ||
-      !api.apiSlug ||
-      api.isDisabled ||
-      !["script", "declarative"].includes(provider.implementation?.kind) ||
-      !provider.permissions?.originRewrite?.length
-    )
-      continue;
-    try {
-      assertPluginCompatibility(provider);
-      validatePermissions(provider.permissions, provider.settings || []);
-      if (
-        !Object.keys(provider.capabilities || {}).some((capability) =>
-          supportsProviderCapability(api, capability)
-        )
-      )
-        continue;
-      validateServiceConfig(
-        provider,
-        api.pluginConfig || {},
-        api.enabledCapabilities ?? Object.keys(provider.capabilities)
-      );
-    } catch {
-      // Invalid/incompatible snapshots must not activate network rules.
-      continue;
-    }
-    for (const origin of provider.permissions.originRewrite) {
-      if (!entries.has(origin))
-        entries.set(origin, {
-          origin,
-          instanceIds: new Set(),
-          pluginIds: new Set(),
-        });
-      const entry = entries.get(origin);
-      entry.instanceIds.add(api.apiSlug);
-      entry.pluginIds.add(provider.source.pluginId);
-    }
-  }
-  return [...entries.values()]
-    .sort((a, b) => a.origin.localeCompare(b.origin))
-    .map((entry) => ({
-      origin: entry.origin,
-      instanceIds: [...entry.instanceIds].sort(),
-      pluginIds: [...entry.pluginIds].sort(),
-    }));
-}
-
-export function buildOriginRules(
-  setting,
-  initiatorDomain,
-  entries = collectPluginOriginEntries(setting.transApis)
-) {
+export function buildOriginRules(setting, initiatorDomain) {
   const userEntries = Array.isArray(setting.orilist)
     ? setting.orilist
     : String(setting.orilist || "").split(/\n|,/);
@@ -117,12 +59,6 @@ export function buildOriginRules(
     seen.add(key);
     add(value, { urlFilter: value }, 2);
   }
-  for (const { origin } of entries) {
-    const key = `origin:${origin}`;
-    if (seen.has(key)) continue;
-    seen.add(key);
-    add(origin, { regexFilter: `^${escapeRegex(origin)}/` }, 1);
-  }
   return rules;
 }
 
@@ -138,13 +74,14 @@ function ownsRule(rule, initiatorDomain) {
   );
 }
 
+const signature = (rules) => JSON.stringify(rules);
+
 /** Serial, coalesced configuration updates. Requests only await the current barrier. */
 export function createOriginRuleManager({ dnr, getSetting, initiatorDomain }) {
   let revision = 0;
   let tail = Promise.resolve();
   let installedSignature;
   let failure;
-  let activeInstances = new Set();
   async function ready() {
     if (!revision) return refresh();
     let pending;
@@ -161,14 +98,13 @@ export function createOriginRuleManager({ dnr, getSetting, initiatorDomain }) {
       try {
         const setting = await getSetting();
         if (version !== revision) return;
-        const entries = collectPluginOriginEntries(setting.transApis);
-        const rules = buildOriginRules(setting, initiatorDomain, entries);
+        const rules = buildOriginRules(setting, initiatorDomain);
         const nextSignature = signature(rules);
         if (nextSignature !== installedSignature) {
           if (!dnr?.getDynamicRules || !dnr?.updateDynamicRules)
             throw providerError(
               "ORIGIN_REWRITE_UNSUPPORTED",
-              "This browser does not support plugin Origin rewriting."
+              "This browser does not support Origin rewriting."
             );
           const oldRules = await dnr.getDynamicRules();
           if (version !== revision) return;
@@ -182,9 +118,6 @@ export function createOriginRuleManager({ dnr, getSetting, initiatorDomain }) {
             });
           installedSignature = nextSignature;
         }
-        activeInstances = new Set(
-          entries.flatMap((entry) => entry.instanceIds)
-        );
         failure = undefined;
       } catch (error) {
         failure = providerError(
@@ -197,16 +130,5 @@ export function createOriginRuleManager({ dnr, getSetting, initiatorDomain }) {
     // The internal queue always resolves; callers explicitly observe the final status.
     return ready();
   }
-  return {
-    refresh,
-    async ensure(instance) {
-      if (!instance.provider?.permissions?.originRewrite?.length) return;
-      await ready();
-      if (!activeInstances.has(instance.apiSlug))
-        throw providerError(
-          "SERVICE_UNAVAILABLE",
-          "Origin rewriting requires an enabled, configured plugin instance."
-        );
-    },
-  };
+  return { refresh };
 }

@@ -106,16 +106,11 @@ describe("menu surfaces must not call focus directly", () => {
       [
         path.join("components", "TextareaResizeGrip.js"),
         path.join("hooks", "useTranboxFocus.js"),
-        path.join("libs", "imageTranslate", "screenshotOverlay.js"),
         path.join("libs", "inputTranslate.js"),
         path.join("libs", "menuFocus.js"),
         path.join("libs", "shadowHost.js"),
         path.join("libs", "translator.js"),
         path.join("views", "Action", "index.js"),
-        // EPUB 阅读视图：退出全屏后对工具栏按钮的程序化回焦，非菜单面，与 TocDrawer/PdfWorkspace 同类豁免。
-        path.join("views", "FileTranslate", "EpubReaderView.js"),
-        path.join("views", "FileTranslate", "PdfWorkspace.js"),
-        path.join("views", "FileTranslate", "TocDrawer.js"),
         path.join("views", "Options", "Layout.js"),
         path.join("views", "Options", "Prompts.js"),
         path.join("views", "Options", "SettingsCard.js"),
@@ -124,7 +119,7 @@ describe("menu surfaces must not call focus directly", () => {
         path.join("views", "Options", "SubtitleSegmentationPlayground.js"),
         path.join("views", "Options", "SyncSetting.js"),
         path.join("views", "Popup", "PopupTextPanel.js"),
-        // 上游 dev 文件：支持菜单关闭后对触发锚的程序化回焦，非菜单面，与 TocDrawer/PdfWorkspace 同类豁免。
+        // 上游 dev 文件：支持菜单关闭后对触发锚的程序化回焦，非菜单面。
         path.join("views", "Popup", "SupportButton.js"),
         path.join("views", "Popup", "index.js"),
         path.join("views", "Selection", "TranForm.js"),
@@ -136,7 +131,6 @@ describe("menu surfaces must not call focus directly", () => {
 describe("focus rings bind :focus-visible (no .Mui-focusVisible ring keys)", () => {
   const RING_SOURCES = [
     path.join("hooks", "M3Theme.js"),
-    path.join("views", "FileTranslate", "State.js"),
     path.join("views", "RuleEditor", "index.js"),
     path.join("views", "Options", "styles.js"),
     path.join("components", "FloatingButton.styles.js"),

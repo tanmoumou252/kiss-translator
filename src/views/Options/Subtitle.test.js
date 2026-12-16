@@ -176,106 +176,41 @@ describe("YouTube ASR settings", () => {
     ).toBe("text-only");
     saved.unmount();
   });
-  test.each(["local", "external"])(
-    "pure %s ASR can be selected from the complete service list",
-    (kind) => {
-      process.env.REACT_APP_CLIENT = "edge";
-      const service =
-        kind === "local"
-          ? {
-              apiSlug: "local-asr",
-              apiName: "Local ASR",
-              apiType: "LocalAI",
-              modelRef: "sensevoice-small",
-              device: "webgpu",
-              enabledCapabilities: ["transcribe"],
-            }
-          : {
-              apiSlug: "external-asr",
-              apiName: "External ASR",
-              apiType: "Plugin",
-              enabledCapabilities: ["transcribe"],
-              provider: {
-                apiVersion: 1,
-                implementation: { kind: "script" },
-                capabilities: {
-                  transcribe: {
-                    handler: "transcribe",
-                    outputModes: ["complete"],
-                  },
-                },
-              },
-            };
-      mockServiceApis = [service];
-      const view = renderSubtitle();
-      act(() =>
-        Simulate.mouseDown(
-          view.container.querySelector(
-            '[aria-label="youtube_asr_service"][role="combobox"]'
-          ),
-          { button: 0 }
-        )
-      );
-      const option = [...document.querySelectorAll('[role="option"]')].find(
-        (item) => item.textContent === service.apiName
-      );
-      expect(option).toBeDefined();
-      act(() => option.click());
-      expect(view.updateSubtitle).toHaveBeenCalledWith({
-        asrApiSlug: service.apiSlug,
-      });
-      view.unmount();
-      const saved = renderSubtitle({ asrApiSlug: service.apiSlug });
-      expect(
-        saved.container.querySelector(
-          '[aria-label="youtube_asr_service"][role="combobox"]'
-        ).textContent
-      ).toBe(service.apiName);
-      saved.unmount();
-    }
-  );
-
-  test.each(["disabled", "capability-off", "invalid-config"])(
-    "unavailable ASR remains visible only as a disabled saved selection: %s",
-    (reason) => {
-      process.env.REACT_APP_CLIENT = "chrome";
-      mockServiceApis = [
-        {
-          apiSlug: "unavailable-asr",
-          apiName: "Unavailable ASR",
-          apiType: "Plugin",
-          isDisabled: reason === "disabled",
-          enabledCapabilities:
-            reason === "capability-off" ? [] : ["transcribe"],
-          provider: {
-            apiVersion: 1,
-            implementation: { kind: "script" },
-            capabilities: {
-              transcribe: { handler: "transcribe", outputModes: ["complete"] },
-            },
-            settings:
-              reason === "invalid-config"
-                ? [{ key: "key", type: "password", required: true }]
-                : [],
+  // 本地 AI 与外部插件 ASR 变体随删除面移除：ASR 仅剩 native 快照与
+  // 「已保存但不可用」的降级显示（见下一用例）。
+  test("a disabled saved ASR selection remains visible as disabled", () => {
+    process.env.REACT_APP_CLIENT = "chrome";
+    mockServiceApis = [
+      {
+        apiSlug: "unavailable-asr",
+        apiName: "Unavailable ASR",
+        apiType: "CustomASR",
+        isDisabled: true,
+        enabledCapabilities: ["transcribe"],
+        provider: {
+          apiVersion: 1,
+          implementation: { kind: "native" },
+          capabilities: {
+            transcribe: { handler: "transcribe", outputModes: ["complete"] },
           },
         },
-      ];
-      const view = renderSubtitle({ asrApiSlug: "unavailable-asr" });
-      act(() =>
-        Simulate.mouseDown(
-          view.container.querySelector(
-            '[aria-label="youtube_asr_service"][role="combobox"]'
-          ),
-          { button: 0 }
-        )
-      );
-      const options = [...document.querySelectorAll('[role="option"]')];
-      expect(options).toHaveLength(2);
-      expect(options[1].getAttribute("aria-disabled")).toBe("true");
-      expect(options[1].textContent).toContain("youtube_asr_unavailable");
-      view.unmount();
-    }
-  );
+      },
+    ];
+    const view = renderSubtitle({ asrApiSlug: "unavailable-asr" });
+    act(() =>
+      Simulate.mouseDown(
+        view.container.querySelector(
+          '[aria-label="youtube_asr_service"][role="combobox"]'
+        ),
+        { button: 0 }
+      )
+    );
+    const options = [...document.querySelectorAll('[role="option"]')];
+    expect(options).toHaveLength(2);
+    expect(options[1].getAttribute("aria-disabled")).toBe("true");
+    expect(options[1].textContent).toContain("youtube_asr_unavailable");
+    view.unmount();
+  });
 
   test("quality settings put both ASR rows after segmentation and before ad skipping", () => {
     const view = renderSubtitle();

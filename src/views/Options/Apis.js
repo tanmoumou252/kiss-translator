@@ -34,7 +34,6 @@ import {
   useLayoutEffect,
   useRef,
 } from "react";
-import PluginInstanceFields from "./PluginInstanceFields";
 import NativeCapabilityTest from "./NativeCapabilityTest";
 import {
   builtinFieldBounds,
@@ -82,13 +81,8 @@ import { useConfirm } from "../../hooks/Confirm";
 import { fetchModelCatalog } from "../../libs/modelList";
 import Box from "@mui/material/Box";
 import ReusableAutocomplete from "./ReusableAutocomplete";
-import LocalModelSelect from "./LocalModelSelect";
 import TtsVoiceSelect from "./TtsVoiceSelect";
 import { OPT_TRANS_SYSTEM_TTS } from "../../config/apiConstants";
-import {
-  localTtsVoiceOptions,
-  defaultLocalTtsVoice,
-} from "../../localAi/core/ttsVoices";
 import ShowMoreButton from "./ShowMoreButton";
 import {
   OPT_TRANS_DEEPLX,
@@ -133,10 +127,6 @@ import {
 } from "../../config";
 import ValidationInput from "../../hooks/ValidationInput";
 import { supportsApiCapability } from "../../config/serviceSelection";
-import {
-  DEFAULT_VLM_PROMPT_SLUG,
-  getVlmPromptOptions,
-} from "../../config/prompt";
 import { usePromptList } from "../../hooks/Prompt";
 import ApiProviderIcon from "../../components/ApiProviderIcon";
 import {
@@ -174,18 +164,7 @@ const QWEN_MT_MODELS = [
 ];
 
 function ApiFields({ apiSlug, deleteApi, copyApi, onCollapse, onDirtyChange }) {
-  const { api } = useApiItem(apiSlug);
-  if (api?.provider && api.provider.implementation.kind !== "native")
-    return (
-      <PluginInstanceFields
-        key={apiSlug}
-        api={api}
-        deleteApi={deleteApi}
-        copyApi={copyApi}
-        onCollapse={onCollapse}
-        onDirtyChange={onDirtyChange}
-      />
-    );
+  // 外部插件实例表单（PluginInstanceFields）已随插件体系删除。
   return (
     <LegacyApiFields
       apiSlug={apiSlug}
@@ -351,14 +330,6 @@ function LegacyApiFields({
         ...baseData,
         [name]: value,
       };
-
-      if (
-        name === "modelRef" &&
-        !localTtsVoiceOptions(value).some(
-          (voice) => voice.value === baseData.voice
-        )
-      )
-        newData.voice = defaultLocalTtsVoice(value);
 
       if (["model", "modelRef", "device", "url"].includes(name)) {
         const supported = supportedApiCapabilities(newData);
@@ -625,28 +596,18 @@ function LegacyApiFields({
   const { batch: hasBatch, stream: hasStreaming } =
     serviceTransportFeatures(activeFormData);
   const hasModelSelector =
-    sourceType === "local" ||
-    (sourceType === "network" &&
-      (API_SPE_TYPES.ai.has(apiType) || apiType === OPT_TRANS_QWENMT));
+    sourceType === "network" &&
+    (API_SPE_TYPES.ai.has(apiType) || apiType === OPT_TRANS_QWENMT);
   const hasTranslation = hasCapability("translate");
   const hasAiTranslation = hasTranslation && API_SPE_TYPES.ai.has(apiType);
   const hasSegmentation = hasCapability("segmentSubtitle");
   const hasDictionary = hasCapability("dictionary");
-  const hasVlm = hasCapability("parseImage");
   const hasLanguageModel =
     API_SPE_TYPES.ai.has(apiType) &&
-    (["translate", "segmentSubtitle", "dictionary", "summarize", "chat"].some(
+    ["translate", "segmentSubtitle", "dictionary", "summarize", "chat"].some(
       hasCapability
-    ) ||
-      hasVlm);
+    );
   const hasTextRuntime = hasAiTranslation || hasDictionary || hasSegmentation;
-  const vlmPromptOptions = getVlmPromptOptions(prompts);
-  const selectedVlmPromptSlug =
-    sourceType === "local" && !activeFormData.vlmPromptSlug
-      ? ""
-      : vlmPromptOptions.some((p) => p.slug === activeFormData.vlmPromptSlug)
-        ? activeFormData.vlmPromptSlug
-        : DEFAULT_VLM_PROMPT_SLUG;
   const contextForcesSerialBatch =
     useContext && API_SPE_TYPES.context.has(apiType);
 
@@ -890,57 +851,15 @@ function LegacyApiFields({
             />
           </Box>
 
-          {sourceType === "local" && (
-            <>
-              <Stack spacing={2} sx={{ gridColumn: "1 / -1" }}>
-                <LocalModelSelect
-                  value={modelRef}
-                  onChange={(value) =>
-                    handleChange({ target: { name: "modelRef", value } })
-                  }
-                />
-              </Stack>
-              <TextField
-                select
-                fullWidth
-                size="small"
-                label={i18n("compute_device", "计算设备")}
-                name="device"
-                value={device || "webgpu"}
-                onChange={handleChange}
-                helperText={i18n(
-                  "compute_device_helper",
-                  "WebGPU（推荐，硬件 GPU 加速）；WASM（CPU 模式，高兼容）"
-                )}
-              >
-                <MenuItem value="webgpu">
-                  {i18n("compute_device_webgpu", "WebGPU（GPU 加速，推荐）")}
-                </MenuItem>
-                <MenuItem value="wasm">
-                  {i18n("compute_device_wasm", "WASM（CPU 模式，高兼容）")}
-                </MenuItem>
-              </TextField>
-            </>
-          )}
-
-          {((sourceType === "local" && hasCapability("synthesizeSpeech")) ||
-            (apiType === OPT_TRANS_SYSTEM_TTS && hasCapability("speak"))) && (
-            <TtsVoiceSelect
-              api={activeFormData}
-              onChange={(value) =>
-                handleChange({ target: { name: "voice", value } })
-              }
-            />
-          )}
-
-          {sourceType === "local" && (
-            <CapabilityOptions
-              api={activeFormData}
-              onChange={(value) =>
-                handleChange({ target: { name: "enabledCapabilities", value } })
-              }
-            />
-          )}
+          {apiType === OPT_TRANS_SYSTEM_TTS &&
+            hasCapability("speak") && (
+              <TtsVoiceSelect
+                api={activeFormData}
+                onChange={(value) =>
+                  handleChange({ target: { name: "voice", value } })
+                }
+              />
+            )}
 
           {sourceType === "network" &&
             (!API_SPE_TYPES.machine.has(apiType) ||
@@ -1264,7 +1183,7 @@ function LegacyApiFields({
             </Box>
           )}
 
-          {(hasAiTranslation || hasSegmentation || hasDictionary || hasVlm) && (
+          {(hasAiTranslation || hasSegmentation || hasDictionary) && (
             <>
               {hasAiTranslation && (
                 <Box>
@@ -1317,34 +1236,6 @@ function LegacyApiFields({
                     onChange={handlePromptChange}
                   >
                     {dictionaryPromptOptions.map((prompt) => (
-                      <MenuItem key={prompt.slug} value={prompt.slug}>
-                        {getPromptDisplayName(prompt, i18n)}
-                      </MenuItem>
-                    ))}
-                  </TextField>
-                </Box>
-              )}
-              {hasVlm && (
-                <Box>
-                  <TextField
-                    select
-                    fullWidth
-                    size="small"
-                    name="vlmPromptSlug"
-                    value={selectedVlmPromptSlug}
-                    SelectProps={{ displayEmpty: sourceType === "local" }}
-                    InputLabelProps={{
-                      shrink: sourceType === "local" || undefined,
-                    }}
-                    label={i18n("vlm_prompt", "视觉解析提示词")}
-                    onChange={handleChange}
-                  >
-                    {sourceType === "local" && (
-                      <MenuItem value="">
-                        {i18n("service_model_default_prompt")}
-                      </MenuItem>
-                    )}
-                    {vlmPromptOptions.map((prompt) => (
                       <MenuItem key={prompt.slug} value={prompt.slug}>
                         {getPromptDisplayName(prompt, i18n)}
                       </MenuItem>

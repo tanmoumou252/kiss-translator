@@ -16,39 +16,23 @@ const identity = {
   sourceLanguage: "auto",
 };
 afterEach(() => localStorage.removeItem("kiss-youtube-asr-languages"));
-test("manual language wins while automatic uses only a supported audio-track language", () => {
-  const whisper = { apiType: "LocalAI", modelRef: "whisper-small-timestamped" };
+test("manual language wins while automatic normalizes the audio-track language", () => {
+  expect(resolveAsrLanguage({ ...identity, sourceLanguage: "en-US" }, "zh-hans")).toBe(
+    "zh-hans"
+  );
   expect(
-    resolveAsrLanguage(
-      { ...identity, sourceLanguage: "en-US" },
-      "zh-hans",
-      whisper
-    )
-  ).toBe("zh-hans");
-  expect(
-    resolveAsrLanguage(
-      { ...identity, sourceLanguage: "zh-CN" },
-      "auto",
-      whisper
-    )
+    resolveAsrLanguage({ ...identity, sourceLanguage: "zh-CN" }, "auto")
   ).toBe("zh-cn");
+  expect(resolveAsrLanguage({ ...identity, sourceLanguage: "fr" }, "auto")).toBe(
+    "fr"
+  );
   expect(
-    resolveAsrLanguage({ ...identity, sourceLanguage: "xx" }, "auto", whisper)
-  ).toBe("auto");
+    resolveAsrLanguage({ ...identity, sourceLanguage: "xx" }, "auto")
+  ).toBe("xx");
+  // 本地 AI 模型裁剪已随删除面消失：语言表返回全量（含粤语）。
   expect(
-    asrLanguageOptions(whisper).some((option) => option.value === "yue")
-  ).toBe(false);
-  const sensevoice = { apiType: "LocalAI", modelRef: "sensevoice-small" };
-  expect(
-    asrLanguageOptions(sensevoice).some((option) => option.value === "yue")
+    asrLanguageOptions().some((option) => option.value === "yue")
   ).toBe(true);
-  expect(
-    resolveAsrLanguage(
-      { ...identity, sourceLanguage: "fr" },
-      "auto",
-      sensevoice
-    )
-  ).toBe("auto");
 });
 test("choices persist per video and track without modifying identity or service", () => {
   asrLanguagePreferences.set(identity, "zh-hans");

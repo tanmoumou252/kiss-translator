@@ -17,16 +17,6 @@ try {
   webpack = req("webpack");
 }
 
-const aliasLocalRuntime = (config) => {
-  config.resolve.alias = {
-    ...config.resolve.alias,
-    [path.resolve(__dirname, "src/localAi/runtime/runtimeManager")]:
-      path.resolve(__dirname, "src/localAi/runtime/runtimeManager.webpack.js"),
-    [path.resolve(__dirname, "src/localAi/runtime/runtimeManager.ts")]:
-      path.resolve(__dirname, "src/localAi/runtime/runtimeManager.webpack.js"),
-  };
-};
-
 console.log("process.env.REACT_APP_CLIENT", process.env.REACT_APP_CLIENT);
 
 // 方案 A：浏览器扩展的 Webpack 覆盖配置 (Popup, Options, Background, Content Scripts)
@@ -63,7 +53,6 @@ const extWebpack = (config, env) => {
       ? { "subtitle-bootstrap": paths.appSrc + "/subtitleBootstrap.js" }
       : {}),
     "injector-shadowroot": paths.appSrc + "/injector-shadowroot.js", // ShadowRoot 拦截注入脚本
-    "file-bridge": paths.appSrc + "/fileBridge.js",
   };
 
   configureHtmlDecoder(config, webpack);
@@ -79,7 +68,6 @@ const extWebpack = (config, env) => {
       dynamicImportMode: "eager",
     },
   };
-  aliasLocalRuntime(config);
 
   config.optimization.splitChunks = {
     cacheGroups: {
@@ -200,7 +188,6 @@ const extWebpack = (config, env) => {
 
 // 方案 B：油猴脚本 (Userscript) 编译覆盖配置
 const userscriptWebpack = (config, env) => {
-  aliasLocalRuntime(config);
   config.resolve.alias = {
     ...config.resolve.alias,
     webdav$: path.resolve(__dirname, "src/libs/stubs/webdav-stub.js"),
@@ -418,68 +405,13 @@ const userscriptWebpack = (config, env) => {
 // 方案 C：本地开发网页模式的 Webpack 覆盖配置
 const webWebpack = (config, env) => {
   const styleRules = config.module.rules.find((rule) => rule.oneOf).oneOf;
-  styleRules.unshift({
-    test: /[\\/]katex[\\/]dist[\\/]fonts[\\/].+\.(woff2?|ttf)$/,
-    type: "asset/resource",
-    generator: { filename: "assets/pdf/fonts/[name][ext]" },
-  });
   // Production CSS lives two directories below the site root.
   if (env === "production")
     for (const rule of styleRules)
       for (const use of rule.use || [])
         if (use.loader?.includes("mini-css-extract-plugin"))
           use.options = { ...use.options, publicPath: "../../" };
-  config.module.rules.push({
-    test: /[\\/]pdfjs-dist[\\/]web[\\/]pdf_viewer\.css$/,
-    enforce: "pre",
-    use: path.resolve(__dirname, "src/scripts/pdf-viewer-css-loader.cjs"),
-  });
-  config.plugins.push({
-    apply(compiler) {
-      compiler.hooks.thisCompilation.tap("PdfAssets", (compilation) => {
-        compilation.hooks.processAssets.tap(
-          {
-            name: "PdfAssets",
-            stage: compiler.webpack.Compilation.PROCESS_ASSETS_STAGE_ADDITIONAL,
-          },
-          () => {
-            const pdfRoot = path.dirname(
-              require.resolve("pdfjs-dist/package.json")
-            );
-            const katexRoot = path.join(
-              path.dirname(require.resolve("katex/package.json")),
-              "dist"
-            );
-            const emit = (source, target) => {
-              if (fs.statSync(source).isDirectory()) {
-                for (const name of fs.readdirSync(source))
-                  emit(path.join(source, name), `${target}/${name}`);
-              } else
-                compilation.emitAsset(
-                  target,
-                  new compiler.webpack.sources.RawSource(
-                    fs.readFileSync(source)
-                  )
-                );
-            };
-            emit(
-              path.join(pdfRoot, "build/pdf.worker.min.mjs"),
-              "assets/pdf/pdf.worker.min.mjs"
-            );
-            for (const dir of ["cmaps", "standard_fonts", "wasm"])
-              emit(path.join(pdfRoot, dir), `assets/pdf/${dir}`);
-            emit(
-              path.join(katexRoot, "katex.min.css"),
-              "assets/pdf/katex.min.css"
-            );
-            emit(path.join(katexRoot, "fonts"), "assets/pdf/fonts");
-          }
-        );
-      });
-    },
-  });
   const homepageOnly = process.env.REACT_APP_WEB_APP === "homepage";
-  if (!homepageOnly) aliasLocalRuntime(config);
   const names = ["HtmlWebpackPlugin"];
 
   config.entry = {
@@ -490,7 +422,6 @@ const webWebpack = (config, env) => {
           content: paths.appSrc + "/userscript.js",
         }
       : {}),
-    fileTranslate: paths.appSrc + "/fileTranslate.js",
   };
 
   config.output.filename =
@@ -533,53 +464,9 @@ const webWebpack = (config, env) => {
           }),
         ]
       : []),
-    new HtmlWebpackPlugin({
-      inject: true,
-      chunks: ["fileTranslate"],
-      template: paths.appPublic + "/file-translate.html",
-      filename: "file-translate.html",
-    })
   );
 
   if (homepageOnly) {
-    config.plugins.push({
-      apply(compiler) {
-        compiler.hooks.compilation.tap("FileWebBoundary", (compilation) => {
-          compilation.hooks.finishModules.tap("FileWebBoundary", (modules) => {
-            const resources = [...modules]
-              .map((module) => module.resource)
-              .filter(Boolean)
-              .map((resource) =>
-                path.relative(__dirname, resource).replace(/\\/g, "/")
-              );
-            const forbidden = resources.filter(
-              (resource) =>
-                /^(src\/(apis|localAi)\/|src\/libs\/(storage|browser|msg|request|fetch|cache|pool|fileTranslationService)\.[jt]s$)/.test(
-                  resource
-                ) || resource.includes("/webextension-polyfill/")
-            );
-            if (forbidden.length)
-              compilation.errors.push(
-                new Error(
-                  `文件翻译 Web 产物包含扩展服务依赖: ${forbidden.join(", ")}`
-                )
-              );
-            const reportDir = path.resolve(__dirname, "tmp/build-analysis");
-            fs.mkdirSync(reportDir, { recursive: true });
-            fs.writeFileSync(
-              path.join(reportDir, "homepage-modules.json"),
-              JSON.stringify(
-                resources
-                  .filter((resource) => resource.startsWith("src/"))
-                  .sort(),
-                null,
-                2
-              )
-            );
-          });
-        });
-      },
-    });
     for (const plugin of config.plugins) {
       if (plugin.constructor.name === "MiniCssExtractPlugin") {
         plugin.options.filename = "assets/homepage/[name].[contenthash:8].css";
@@ -611,10 +498,6 @@ module.exports = {
     // PCM resampling is Math-heavy; avoid Jest's cross-VM global lookup per sample.
     config.extraGlobals = [
       ...new Set([...(config.extraGlobals || []), "Math"]),
-    ];
-    config.testPathIgnorePatterns = [
-      ...(config.testPathIgnorePatterns || []),
-      "<rootDir>/src/localAi/",
     ];
     // googlevideo ships ESM only; exercise the pinned parser/protos in Jest 27.
     const googlevideoRoot = path.dirname(

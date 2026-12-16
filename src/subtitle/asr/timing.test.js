@@ -1,4 +1,4 @@
-import { asrChunkDurationSeconds, asrSupportsTimestamps } from "./timing";
+import { asrChunkDurationSeconds } from "./timing";
 import { AsrAudioChunker } from "./audioChunks";
 
 test.each([true, false, undefined])(
@@ -75,28 +75,3 @@ test.each([true, false, undefined])(
     ).toBe(10);
   }
 );
-
-test("local capability ignores overrides and is resolved from the selected model", () => {
-  expect(
-    asrSupportsTimestamps({
-      apiType: "LocalAI",
-      modelRef: "sensevoice-small",
-      asrTimestampSupport: "unsupported",
-    })
-  ).toBe(true);
-  expect(
-    asrChunkDurationSeconds({
-      apiType: "LocalAI",
-      modelRef: "whisper-base-timestamped",
-      asrTimestampSupport: "unsupported",
-    })
-  ).toBe(20);
-  expect(
-    asrSupportsTimestamps({
-      apiType: "LocalAI",
-      modelRef: "unknown",
-      asrTimestampSupport: "supported",
-      provider: { capabilities: { transcribe: { timestamps: true } } },
-    })
-  ).toBe(false);
-});

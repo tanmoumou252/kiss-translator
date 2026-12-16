@@ -59,8 +59,7 @@ jest.mock("../../hooks/I18n", () => {
     /^(plugin_|capability_|service_|provider_plugins|api_source_type_)/.test(
       key
     )
-      ? require("../../config/locales/localAi").LOCAL_AI_I18N[key]?.zh ||
-        require("../../config/i18n").newI18n("zh")(key, fallback)
+      ? require("../../config/i18n").newI18n("zh")(key, fallback)
       : fallback || key;
   return { useI18n: () => i18n };
 });
@@ -105,22 +104,6 @@ jest.mock("../../apis", () => ({
 jest.mock("../../libs/modelList", () => ({
   fetchModelCatalog: jest.fn(),
 }));
-
-jest.mock("./LocalModelSelect", () => {
-  const React = require("react");
-  return function LocalModelSelect({ value, onChange }) {
-    return React.createElement(
-      "div",
-      null,
-      "本地模型选择",
-      React.createElement("input", {
-        name: "modelRef",
-        value: value || "",
-        onChange: (event) => onChange(event.target.value),
-      })
-    );
-  };
-});
 
 jest.mock("./ReusableAutocomplete", () => {
   return function MockReusableAutocomplete({
@@ -191,57 +174,6 @@ describe("service save feedback", () => {
       await act(async () => Simulate.click(getSaveButton(view.container)));
       expect(update).toHaveBeenCalledWith(
         expect.objectContaining({ httpTimeout: 300 })
-      );
-    } finally {
-      view.unmount();
-    }
-  });
-
-  test("ASR chunk duration rejects invalid drafts and saves valid integers", async () => {
-    const update = jest.fn(async () => {});
-    const view = await renderApis(
-      createApi({
-        apiType: "LocalAI",
-        sourceType: "local",
-        modelRef: "whisper-base-timestamped",
-        device: "webgpu",
-        enabledCapabilities: ["transcribe"],
-      }),
-      update
-    );
-    try {
-      expect(getInput(view.container, "asrMaxDurationSeconds").value).toBe(
-        "20"
-      );
-      const timestampSupport = view.container.querySelector(
-        'select[name="asrTimestampSupport"]'
-      );
-      expect(timestampSupport.disabled).toBe(true);
-      expect(timestampSupport.value).toBe("supported");
-      for (const value of ["", "0", "1.5", "301"]) {
-        await act(async () =>
-          Simulate.change(getInput(view.container, "asrMaxDurationSeconds"), {
-            target: { value },
-          })
-        );
-        await act(async () => Simulate.click(getSaveButton(view.container)));
-        expect(update).not.toHaveBeenCalled();
-        const dialog = document.querySelector('[role="dialog"]');
-        expect(dialog).not.toBeNull();
-        await act(async () =>
-          Array.from(dialog.querySelectorAll("button"))
-            .find((button) => button.textContent === "知道了")
-            .click()
-        );
-      }
-      await act(async () =>
-        Simulate.change(getInput(view.container, "asrMaxDurationSeconds"), {
-          target: { value: "12" },
-        })
-      );
-      await act(async () => Simulate.click(getSaveButton(view.container)));
-      expect(update).toHaveBeenCalledWith(
-        expect.objectContaining({ asrMaxDurationSeconds: 12 })
       );
     } finally {
       view.unmount();
@@ -942,7 +874,7 @@ describe("Apis ordering and master-detail layout", () => {
         );
         expect(menu.textContent).toContain("系统服务");
         expect(menu.textContent).toContain("网络接口");
-        expect(menu.textContent).toContain("插件接口");
+        // 插件接口分类已随插件体系删除。
 
         await act(async () => {
           if (closeMethod === "Escape") {
@@ -2869,54 +2801,6 @@ describe("service capability field filtering", () => {
     jest.clearAllMocks();
     document.body.innerHTML = "";
   });
-  test("local TTS saves its voice, restores it, and resets it when switching engines", async () => {
-    const original = createApi({
-      apiType: "LocalAI",
-      sourceType: "local",
-      modelRef: "kokoro-82m",
-      device: "wasm",
-      enabledCapabilities: ["synthesizeSpeech"],
-    });
-    const view = await renderApis(original);
-    try {
-      expect(getInput(view.container, "voice").value).toBe("zf_xiaoxiao");
-      await act(async () =>
-        Simulate.change(getInput(view.container, "voice"), {
-          target: { value: "af_heart" },
-        })
-      );
-      await act(async () => Simulate.click(getSaveButton(view.container)));
-      const saved = view.update.mock.calls[0][0];
-      expect(saved.voice).toBe("af_heart");
-      await view.rerender([saved]);
-      expect(getInput(view.container, "voice").value).toBe("af_heart");
-      await act(async () =>
-        Simulate.change(getInput(view.container, "modelRef"), {
-          target: { value: "audio8-tts-0.1b-int8" },
-        })
-      );
-      expect(getInput(view.container, "voice").value).toBe("default");
-      await act(async () =>
-        Simulate.change(getInput(view.container, "voice"), {
-          target: { value: "en_female_warm" },
-        })
-      );
-      await act(async () => Simulate.click(getSaveButton(view.container)));
-      expect(view.update.mock.calls.at(-1)[0]).toMatchObject({
-        modelRef: "audio8-tts-0.1b-int8",
-        voice: "en_female_warm",
-      });
-      await act(async () =>
-        Simulate.change(getInput(view.container, "modelRef"), {
-          target: { value: "whisper-base-timestamped" },
-        })
-      );
-      expect(view.container.querySelector('[name="voice"]')).toBeNull();
-    } finally {
-      view.unmount();
-    }
-  });
-
   test("system TTS refreshes late voices and saves the selected playback name", async () => {
     const originalSynth = globalThis.speechSynthesis;
     let refresh;
@@ -2961,107 +2845,6 @@ describe("service capability field filtering", () => {
       else globalThis.speechSynthesis = originalSynth;
     }
   });
-  test.each(["recognizeText", "transcribe", "synthesizeSpeech", "evaluate"])(
-    "local %s hides all language and translation fields",
-    async (cap) => {
-      const view = await renderApis(
-        createApi({
-          apiType: "LocalAI",
-          sourceType: "local",
-          enabledCapabilities: [cap],
-          modelRef: {
-            recognizeText: "ppocr-v5-mobile",
-            transcribe: "whisper-base-timestamped",
-            synthesizeSpeech: "kokoro-82m",
-            evaluate: "laya-multilingual-int8",
-          }[cap],
-          device: "wasm",
-        })
-      );
-      try {
-        for (const field of [
-          "tone",
-          "temperature",
-          "maxTokens",
-          "translationPromptSlug",
-          "subtitlePromptSlug",
-          "dictPromptSlug",
-          "vlmPromptSlug",
-          "useStream",
-          "modelListUrl",
-        ])
-          expect(view.container.querySelector(`[name="${field}"]`)).toBeNull();
-        expect(view.container.textContent).toContain("本地模型选择");
-      } finally {
-        view.unmount();
-      }
-    }
-  );
-  test("local translation exposes working AI options without network fields", async () => {
-    const view = await renderApis(
-      createApi({
-        apiType: "LocalAI",
-        sourceType: "local",
-        enabledCapabilities: ["translate"],
-        modelRef: "hy-mt2-1.8b",
-      })
-    );
-    try {
-      for (const field of [
-        "tone",
-        "temperature",
-        "maxTokens",
-        "translationPromptSlug",
-        "useStream",
-        "useContext",
-      ])
-        expect(
-          view.container.querySelector(`[name="${field}"]`)
-        ).not.toBeNull();
-      for (const field of [
-        "modelListUrl",
-        "subtitlePromptSlug",
-        "dictPromptSlug",
-        "vlmPromptSlug",
-      ])
-        expect(view.container.querySelector(`[name="${field}"]`)).toBeNull();
-    } finally {
-      view.unmount();
-    }
-  });
-  test("VLM only shows its prompt and shared generation fields once", async () => {
-    const { PRESET_PROMPTS } = require("../../config/prompt");
-    const view = await renderApis(
-      createApi({
-        apiType: "LocalAI",
-        modelRef: "paddleocr-vl-1.6-onnx-q8",
-        device: "webgpu",
-        vlmPromptSlug: "vlm-document",
-        enabledCapabilities: ["parseImage"],
-      }),
-      jest.fn(),
-      PRESET_PROMPTS
-    );
-    try {
-      expect(getInput(view.container, "vlmPromptSlug").value).toBe(
-        "vlm-document"
-      );
-      for (const field of [
-        "tone",
-        "translationPromptSlug",
-        "subtitlePromptSlug",
-        "dictPromptSlug",
-        "useContext",
-        "useStream",
-      ])
-        expect(view.container.querySelector(`[name="${field}"]`)).toBeNull();
-      expect(
-        view.container.querySelectorAll('[name="maxTokens"]')
-      ).toHaveLength(1);
-    } finally {
-      view.unmount();
-    }
-  });
   test("changing capabilities hides fields without clearing their saved values", async () => {
     const update = jest.fn();
     const api = createApi({
@@ -3103,43 +2886,6 @@ describe("service capability field filtering", () => {
           useBatchFetch: true,
         })
       );
-    } finally {
-      view.unmount();
-    }
-  });
-  test("switching a model after all capabilities are off announces the new defaults", async () => {
-    mockAlertInfo.mockClear();
-    const view = await renderApis(
-      createApi({
-        apiType: "LocalAI",
-        sourceType: "local",
-        modelRef: "whisper-base-timestamped",
-        device: "webgpu",
-        enabledCapabilities: [],
-      })
-    );
-    try {
-      expect(view.container.textContent).toContain("未启用任何能力");
-      const input = getInput(view.container, "modelRef");
-      await act(async () =>
-        Simulate.change(input, { target: { value: "hy-mt2-1.8b" } })
-      );
-      expect(
-        getInput(view.container, "enabledCapabilities")
-          .value.split(",")
-          .includes("translate")
-      ).toBe(true);
-      expect(
-        view.container.querySelector('[name="enabledCapabilities.transcribe"]')
-      ).toBeNull();
-      expect(mockAlertInfo).toHaveBeenCalledTimes(1);
-      expect(mockAlertInfo).toHaveBeenCalledWith(
-        "模型已切换，已启用新模型支持的能力，请检查能力选择"
-      );
-      expect(view.container.textContent).not.toContain("模型已切换");
-      expect(
-        view.container.querySelector(".MuiAlert-standardError")
-      ).toBeNull();
     } finally {
       view.unmount();
     }

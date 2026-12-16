@@ -275,10 +275,6 @@ export const fetchPatcher = async (input, init = {}, opts) => {
  * @returns {Promise<*>} 解析后的响应数据。
  */
 export const fetchHandle = async ({ input, init, opts = {} }) => {
-  if (input === "local-ai://chat") {
-    const { requestLocalChat } = await import("./localAiTransport");
-    return requestLocalChat(init, opts);
-  }
   const diagnostic = await startHttpDiagnostic(input, init, {
     context: opts.diagnostic,
     secrets: opts.diagnosticSecrets,

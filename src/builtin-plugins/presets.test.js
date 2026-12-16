@@ -3,7 +3,6 @@ import {
   DEFAULT_API_LIST,
   DEFAULT_API_SETTING,
   OPT_TRANS_MICROSOFT,
-  OPT_TRANS_LOCALAI,
   OPT_TRANS_QWENMT,
   OPT_TRANS_OPENAI,
   OPT_LANGS_TO,
@@ -60,9 +59,6 @@ test("compiled presets preserve unrelated approved defaults while enabling strea
             ...previousPlacetagDefaults[api.apiType],
             // The historical baseline predates the global double-brace default.
             placeholder: "{ }",
-            ...(api.apiType === OPT_TRANS_LOCALAI && {
-              vlmPromptSlug: "vlm-document",
-            }),
             // The historical baseline predates the explicitly requested streaming default.
             useStream: NATIVE_PRESET_OVERRIDES[api.apiType].useStream ?? false,
             // Normalize only the newly approved timeout default for the historical hash.
@@ -72,10 +68,6 @@ test("compiled presets preserve unrelated approved defaults while enabling strea
       )
       .digest("hex")
   ).toBe(baseline.sha256);
-  expect(
-    DEFAULT_API_LIST.find((api) => api.apiType === OPT_TRANS_LOCALAI)
-      .vlmPromptSlug
-  ).toBe("");
   expect(DEFAULT_API_SETTING.apiType).toBe(OPT_TRANS_MICROSOFT);
   expect(DEFAULT_API_SETTING.httpTimeout).toBe(120);
   expect(DEFAULT_API_LIST.every((api) => api.httpTimeout === 120)).toBe(true);

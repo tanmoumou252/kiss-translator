@@ -26,18 +26,13 @@ import {
   OPT_TRANS_GEMINI,
   DEFAULT_API_LIST,
   OPT_TRANS_SYSTEM_TTS,
-  OPT_TRANS_LOCALAI,
 } from "./api";
 import { normalizeApiCapabilities } from "./serviceSelection";
 import { supportsServiceFeature } from "../providers/features";
 import { withBuiltinProvider } from "../builtin-plugins";
-import {
-  getPluginPromptOptions,
-  pluginPromptSlug,
-  selectedPluginPrompt,
-  isPluginPromptSlug,
-  imagePromptText,
-} from "../providers/defaultPrompts";
+
+// 外部插件提示词函数（getPluginPromptOptions/pluginPromptSlug/
+// selectedPluginPrompt/isPluginPromptSlug/imagePromptText）已随插件体系删除。
 
 // 聚合翻译协议定义
 export const PROMPT_PROTOCOL_LINE = "line";
@@ -121,7 +116,9 @@ export const SETTINGS_VERSION_V2 = 2;
 export const SETTINGS_VERSION_V3 = 3;
 export const SETTINGS_VERSION_V4 = 4;
 export const SETTINGS_VERSION_V5 = 5;
-export const CURRENT_SETTINGS_VERSION = SETTINGS_VERSION_V5;
+// V6：撤销文件翻译/本地 AI/图片翻译/插件宿主/版本更新检测的存量设置清理。
+export const SETTINGS_VERSION_V6 = 6;
+export const CURRENT_SETTINGS_VERSION = SETTINGS_VERSION_V6;
 
 /**
  * 预设的提示词列表。包含了系统出厂自带的各种场景提示词模板。
@@ -149,29 +146,6 @@ export const PRESET_PROMPTS = [
     userPrompt,
     category: PROMPT_CATEGORY_VLM,
     systemPrompt: "",
-  })),
-  ...[
-    [
-      "vlm-image-translation",
-      "图片翻译",
-      'Translate all visible text into {{to}}. Return exactly {"format":"text","translation":{"text":"your complete translation","targetLanguage":"{{to}}","format":"text"}}. Omit original text and layout.',
-    ],
-    [
-      "vlm-image-bilingual",
-      "双语解析",
-      'Extract all visible original text in reading order and translate it into {{to}}. Return exactly {"format":"text","text":"the complete original text","translation":{"text":"the complete translation","targetLanguage":"{{to}}","format":"text"}}. Omit layout.',
-    ],
-  ].map(([slug, name, userPrompt]) => ({
-    slug,
-    name,
-    nameKey:
-      slug === "vlm-image-translation"
-        ? "preset_prompt_image_translation"
-        : "preset_prompt_image_bilingual",
-    userPrompt,
-    category: PROMPT_CATEGORY_VLM,
-    systemPrompt: "",
-    protocol: "image-json",
   })),
   {
     slug: PROMPT_SLUG_NOBATCH_TRANSLATION_CONCISE,
@@ -335,10 +309,7 @@ export function normalizeCustomPrompts(userPrompts = []) {
   return (Array.isArray(userPrompts) ? userPrompts : [])
     .map(normalizePrompt)
     .filter(
-      (prompt) =>
-        prompt.slug &&
-        !isPresetPromptSlug(prompt.slug) &&
-        !isPluginPromptSlug(prompt.slug)
+      (prompt) => prompt.slug && !isPresetPromptSlug(prompt.slug)
     )
     .map(({ slug, category, name, protocol, systemPrompt, userPrompt }) => ({
       slug,
@@ -547,13 +518,7 @@ function getPromptOptions(prompts = [], category) {
  * @returns {Array}
  */
 export function getNobatchPromptOptions(prompts = [], api) {
-  return [
-    ...getPluginPromptOptions(api, "nobatch").map((p) => ({
-      ...p,
-      category: PROMPT_CATEGORY_USER,
-    })),
-    ...getPromptOptions(prompts, PROMPT_CATEGORY_USER),
-  ];
+  return [...getPromptOptions(prompts, PROMPT_CATEGORY_USER)];
 }
 
 /**
@@ -563,13 +528,7 @@ export function getNobatchPromptOptions(prompts = [], api) {
  * @returns {Array}
  */
 export function getBatchPromptOptions(prompts = [], api) {
-  return [
-    ...getPluginPromptOptions(api, "batch").map((p) => ({
-      ...p,
-      category: PROMPT_CATEGORY_BATCH_SYSTEM,
-    })),
-    ...getPromptOptions(prompts, PROMPT_CATEGORY_BATCH_SYSTEM),
-  ];
+  return [...getPromptOptions(prompts, PROMPT_CATEGORY_BATCH_SYSTEM)];
 }
 
 /**
@@ -636,10 +595,7 @@ export function getDictionaryPromptOptions(prompts = []) {
  * @returns {Array}
  */
 export function getVlmPromptOptions(prompts = [], api) {
-  return [
-    ...getPluginPromptOptions(api, "vlm"),
-    ...getPromptOptions(prompts, PROMPT_CATEGORY_VLM),
-  ].filter(
+  return [...getPromptOptions(prompts, PROMPT_CATEGORY_VLM)].filter(
     (prompt) =>
       prompt.protocol !== "image-json" ||
       Boolean(
@@ -650,30 +606,12 @@ export function getVlmPromptOptions(prompts = [], api) {
 }
 
 export function resolveVlmPromptSlug(slug, api) {
-  const provider = api?.provider;
-  const source = provider?.source;
-  if (
-    source?.serviceId !== "vision" ||
-    !["index-translate", "openai-compatible-bundle"].includes(source.pluginId)
-  )
-    return slug;
-  for (const id of ["image-translation", "image-bilingual"]) {
-    if (
-      slug === pluginPromptSlug(provider, "vlm", id) &&
-      !provider.defaultPrompts?.vlm?.some((prompt) => prompt.id === id)
-    )
-      return `vlm-${id}`;
-  }
+  // 插件 index-translate/openai-compatible-bundle 退役映射已随插件体系删除。
   return slug;
 }
 
 export function resolveVlmPromptDefinition(userPrompts = [], slug, api) {
   slug = resolveVlmPromptSlug(slug, api);
-  if (
-    isPluginPromptSlug(slug) ||
-    (!slug && api?.provider?.implementation?.kind !== "native")
-  )
-    return selectedPluginPrompt(api, "vlm", slug);
   const prompt = findPromptBySlug(userPrompts, slug);
   return prompt?.category === PROMPT_CATEGORY_VLM
     ? prompt
@@ -682,8 +620,6 @@ export function resolveVlmPromptDefinition(userPrompts = [], slug, api) {
 
 export function resolveVlmPrompt(userPrompts = [], slug, api) {
   slug = resolveVlmPromptSlug(slug, api);
-  if (isPluginPromptSlug(slug))
-    return imagePromptText(selectedPluginPrompt(api, "vlm", slug));
   const prompt = findPromptBySlug(userPrompts, slug);
   return (
     prompt?.category === PROMPT_CATEGORY_VLM
@@ -1057,7 +993,7 @@ export function migrateSettingToV4(setting = {}) {
   const apis = Array.isArray(previous.transApis)
     ? previous.transApis.map(normalizeApiCapabilities)
     : previous.transApis;
-  const added = [OPT_TRANS_SYSTEM_TTS, OPT_TRANS_LOCALAI]
+  const added = [OPT_TRANS_SYSTEM_TTS]
     .filter((type) => !apis?.some((api) => api.apiType === type))
     .map((type) => DEFAULT_API_LIST.find((api) => api.apiType === type));
   const migrated = {
@@ -1088,16 +1024,6 @@ export function migrateSettingToV5(setting = {}) {
       ...api,
       vlmPromptSlug: api.vlmPromptSlug ?? DEFAULT_VLM_PROMPT_SLUG,
     })),
-    ...(previous.fileTranslateSetting && {
-      fileTranslateSetting: {
-        ...previous.fileTranslateSetting,
-        image: {
-          ...previous.fileTranslateSetting.image,
-          vlmPromptSlug:
-            previous.fileTranslateSetting.image?.vlmPromptSlug ?? "",
-        },
-      },
-    }),
   };
 }
 
@@ -1160,11 +1086,6 @@ export function removePromptReferences(setting = {}, promptSlug) {
     return nextApi;
   });
 
-  const hasVlmSceneReference = hasPromptReference(
-    setting.fileTranslateSetting?.image,
-    "vlmPromptSlug",
-    promptSlug
-  );
   const hasSubtitlePromptReference = hasPromptReference(
     setting?.subtitleSetting,
     "segPromptSlug",
@@ -1183,7 +1104,6 @@ export function removePromptReferences(setting = {}, promptSlug) {
 
   if (
     !hasApiChanges &&
-    !hasVlmSceneReference &&
     !hasSubtitlePromptReference &&
     !hasTranboxDictPromptReference &&
     !hasTranboxPromptReference
@@ -1192,12 +1112,6 @@ export function removePromptReferences(setting = {}, promptSlug) {
   }
 
   const nextSetting = { ...setting };
-  if (hasVlmSceneReference) {
-    nextSetting.fileTranslateSetting = {
-      ...setting.fileTranslateSetting,
-      image: { ...setting.fileTranslateSetting.image, vlmPromptSlug: "" },
-    };
-  }
 
   if (hasApiChanges) {
     nextSetting.transApis = transApis;
@@ -1362,18 +1276,9 @@ export function resolveApiPromptSettings(
 
   if (apiSetting.scenePromptSlug) {
     const sceneSlug = apiSetting.scenePromptSlug;
-    const pluginBatch = getPluginPromptOptions(apiSetting, "batch").find(
-      (p) => p.slug === sceneSlug
-    );
-    const pluginSingle = getPluginPromptOptions(apiSetting, "nobatch").find(
-      (p) => p.slug === sceneSlug
-    );
-    const prompt =
-      pluginBatch || pluginSingle || findPromptBySlug(userPrompts, sceneSlug);
-    const isBatch =
-      Boolean(pluginBatch) || prompt?.category === PROMPT_CATEGORY_BATCH_SYSTEM;
-    const isSingle =
-      Boolean(pluginSingle) || prompt?.category === PROMPT_CATEGORY_USER;
+    const prompt = findPromptBySlug(userPrompts, sceneSlug);
+    const isBatch = prompt?.category === PROMPT_CATEGORY_BATCH_SYSTEM;
+    const isSingle = prompt?.category === PROMPT_CATEGORY_USER;
     apiSetting = { ...apiSetting };
     if (isSingle || (isBatch && supportsServiceFeature(apiSetting, "batch"))) {
       apiSetting.useBatchFetch = isBatch;
@@ -1381,59 +1286,6 @@ export function resolveApiPromptSettings(
         prompt.slug;
     }
     delete apiSetting.scenePromptSlug;
-  }
-
-  // External handlers use explicit host prompts or their own snapshot defaults.
-  if (
-    apiSetting.provider &&
-    apiSetting.provider.implementation?.kind !== "native"
-  ) {
-    const next = { ...apiSetting };
-    // Missing references retain the plugin snapshot rather than acquiring native defaults.
-    for (const [slugKey, systemKey, userKey, slot] of [
-      ["batchPromptSlug", "systemPrompt", "batchUserPrompt", "batch"],
-      ["nobatchPromptSlug", "nobatchPrompt", "nobatchUserPrompt", "nobatch"],
-      ["dictPromptSlug", "dictPrompt", "dictUserPrompt", "dictionary"],
-      ["subtitlePromptSlug", "subtitlePrompt", undefined, "subtitle"],
-      ["vlmPromptSlug", "vlmPrompt", undefined, "vlm"],
-    ]) {
-      const pluginSelection =
-        !next[slugKey] || isPluginPromptSlug(next[slugKey]);
-      const inlinePair =
-        userKey && hasPromptPair(next[systemKey], next[userKey]);
-      const prompt =
-        !next[slugKey] && inlinePair
-          ? undefined
-          : pluginSelection
-            ? selectedPluginPrompt(next, slot)
-            : findPromptBySlug(userPrompts, next[slugKey]);
-      if (!prompt) continue;
-      next[systemKey] =
-        slot === "vlm" ? imagePromptText(prompt) : prompt.systemPrompt;
-      if (slot === "vlm") next.vlmProtocol = prompt.protocol;
-      if (userKey) next[userKey] = prompt.userPrompt;
-      if (
-        (slot === "batch" && next.useBatchFetch) ||
-        (slot === "nobatch" && !next.useBatchFetch)
-      ) {
-        next.outputProtocol = !pluginSelection
-          ? slot === "batch"
-            ? prompt.protocol || "json"
-            : "text"
-          : prompt.protocol || (slot === "batch" ? "json" : "text");
-      }
-    }
-    if (
-      subtitleSetting.segPromptMode === PROMPT_MODE_GLOBAL &&
-      subtitleSetting.segPromptSlug
-    ) {
-      const prompt = findPromptBySlug(
-        userPrompts,
-        subtitleSetting.segPromptSlug
-      );
-      if (prompt) next.subtitlePrompt = prompt.systemPrompt;
-    }
-    return resolveEmptyApiPrompts(next);
   }
 
   const cleanedApiSetting = removeLegacyApiPromptIds(apiSetting);

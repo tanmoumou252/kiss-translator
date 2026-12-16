@@ -28,11 +28,5 @@
   },
   "toggle_tranbox": {
     "message": "Toggle Translation Box"
-  },
-  "image_screenshot_command": {
-    "message": "Screenshot Translation"
-  },
-  "translate_image": {
-    "message": "Translate Image"
   }
 }
