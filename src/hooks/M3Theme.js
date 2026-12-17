@@ -620,11 +620,6 @@ export default function M3Theme({
         MuiMenu: {
           styleOverrides: {
             paper: { borderRadius: 4 },
-            // 容器内缩 8px（垂直+水平）：行底色四周离容器边缘内缩，为行
-            // 4dp 圆角与焦点环外延预留余量（规范菜单度量标尺单一口径）。
-            // 内缩服务域限定为统一度量域（.kt-subtitle-menus）：弹窗系
-            // paper 自管几何（6px / 8px 0 口径），不再叠加本内缩。
-            list: { ".kt-subtitle-menus &": { padding: "8px 8px" } },
           },
         },
         MuiTooltip: {

@@ -9,8 +9,6 @@ import {
 } from "./template";
 
 const contracts = {
-  segmentSubtitle:
-    'Return only JSON {"groups":[{"ids":["input ID"],"text":"merged source","translation":"translation"}]}. IDs must cover every input exactly once in input order.',
   detectLanguage:
     'Return only JSON {"language":"ISO language code","confidence":0.9}. If candidates are supplied, choose one of those codes.',
   suggest: 'Return only JSON {"items":["suggestion"]}.',
@@ -22,7 +20,7 @@ const contracts = {
 const visualTasks = ["recognizeText", "parseImage", "analyzeLayout"];
 
 export function buildTextTaskMessages(task, input, descriptor = {}) {
-  const prompt = defaults[task === "segmentSubtitle" ? "subtitle" : task];
+  const prompt = defaults[task];
   if (!prompt)
     throw providerError("TASK_UNSUPPORTED", "Unsupported text or visual task.");
   const values = {
@@ -69,7 +67,6 @@ export function buildTextTaskMessages(task, input, descriptor = {}) {
       : (input.instructions ?? prompt.systemPrompt ?? "")
   );
   if (explicitTemplates) assertPromptMessages(system, user);
-  if (task === "segmentSubtitle") user = values.items;
   if (task === "detectLanguage")
     user = JSON.stringify({ text: input.text, candidates: input.candidates });
   if (task === "evaluate")
@@ -110,7 +107,7 @@ export function buildTextTaskMessages(task, input, descriptor = {}) {
 }
 
 export function parseTextTaskResult(task, text, input, descriptor = {}) {
-  if (!Object.hasOwn(defaults, task === "segmentSubtitle" ? "subtitle" : task))
+  if (!Object.hasOwn(defaults, task))
     throw providerError("TASK_UNSUPPORTED", "Unsupported text or visual task.");
   if (typeof text !== "string" || !text.trim())
     throw providerError("INVALID_RESPONSE", "Empty task response.");

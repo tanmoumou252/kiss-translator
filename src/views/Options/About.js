@@ -111,15 +111,6 @@ export default function About() {
           >
             GitHub
           </Button>
-          <Button
-            component="a"
-            variant="outlined"
-            href={process.env.REACT_APP_SITEURL}
-            target="_blank"
-            rel="noreferrer"
-          >
-            {i18n("settings_project_website")}
-          </Button>
         </div>
       </section>
 

@@ -36,11 +36,11 @@ description: Perform thorough, high-signal, read-only code and Pull Request revi
      ```
    - 优先阅读 PR 描述与关联 Issue，明确改动的**宣称目标**。
 2. **定位受影响子系统与契约**：
-   - 结合 `docs/architecture.md` 判断改动涉及的子系统（扩展多进程、插件宿主、Local AI、文件翻译、YouTube 字幕/ASR、规则与同步等）。
+   - 结合 `docs/architecture.md` 判断改动涉及的子系统（扩展多进程、统一服务层、视觉解析、规则与同步等）。
    - 按需读取相关契约文档（如 `docs/contracts/prompt-template-contract.md`、`docs/contracts/image-parse-results.md`）以及被调用方/上层入口源码，切忌只看孤立 diff 片段。
 3. **对照高危雷区逐项深审**（见第 3 节）。
 4. **可选只读验证**：
-   - 若当前本地工作区就是待审分支，可按需运行受影响模块的只读单测（如 `CI=true pnpm test --watch=false <path>`、`pnpm test:local-ai`、`pnpm test:icons-gen` 等），不得改动文件。
+   - 若当前本地工作区就是待审分支，可按需运行受影响模块的只读单测（如 `CI=true pnpm test --watch=false <path>`、`pnpm test:icons-gen` 等），不得改动文件。
    - 若无法运行某些检查（如真实浏览器测试、Firefox 构建），在报告中诚实标注为“未验证盲区”。
 5. **按第 5 节标准模板输出审查报告**。
 
@@ -52,26 +52,24 @@ description: Perform thorough, high-signal, read-only code and Pull Request revi
 - PR 目标分支是否为 `dev`（严禁直接合入或推送 `master`）？
 - 是否违规手动修改了 `.env` 或 `public/manifest*.json` 中的版本号（应统一由 `pnpm version:*` / `pnpm sync-version` 管理）？
 - 修改图标映射后，是否同步运行 `pnpm gen:icons` 更新 `src/components/icons/index.js`、`src/components/icons/lucide/index.js` 与 `public/icons-license.txt`？
-- 是否混入 `build/`、`.local-ai-build/`、`tmp/`、本地调试日志或 `.patch` 文件？
+- 是否混入 `build/`、`tmp/`、本地调试日志或 `.patch` 文件？
 - 是否引入在 `CI=true` 下会导致 CRA 生产构建失败的 ESLint 警告（未使用变量、React Hooks 依赖告警等）？
 
 ### 3.2 多端运行与隔离边界
 - 改动是否只验证了 Chrome/Edge，却破坏了 Firefox、Thunderbird、油猴脚本（`src/userscript.js` / `src/libs/gm.js`）或 Web 端？
-- `src/content.js`、页面注入脚本（`src/injector-subtitle.js` / `src/injector-shadowroot.js`）或 `src/fileBridge.js` 是否越权接触/透传后台凭证，或破坏消息来源校验？
-- 涉及 `src/localAi/` 时，是否守住 Webpack 宿主（`src/localAi/runtime/runtimeManager.webpack.js`）与 Vite 子构建（`vite.config.local-ai.ts`）的隔离边界？
+- `src/content.js`、页面注入脚本（`src/injector-shadowroot.js`）是否越权接触/透传后台凭证，或破坏消息来源校验？
 
 ### 3.3 安全与隐私边界
-- 外部接口插件相关改动是否守住网络白名单（`src/providers/packageNetwork.js`、`src/providers/originRules.js`）、Worker 隔离（`src/providers/scriptWorker.js`）及“授权仅存本机不同步”原则？
-- 动态 HTML、译文、字幕、EPUB 或 PDF 渲染是否经过 `dompurify` / `src/libs/trustedTypes.js` 净化，避免 XSS？
+- 动态 HTML、译文渲染是否经过 `dompurify` / `src/libs/trustedTypes.js` 净化，避免 XSS？
 - 新增日志或错误导出是否可能泄露 API Key / Token（参照 `src/libs/diagnostics/privacy.js`）？
 
 ### 3.4 协议与向后兼容
 - 提示词与模板改动是否遵守 `docs/contracts/prompt-template-contract.md`（显式占位符、空模板对回退、不隐式追加内容）？
-- 图片/PDF 视觉解析改动是否遵守 `docs/contracts/image-parse-results.md`（`image-json` 协议、`includesLayout` / `includesTranslation` 边界）？
+- 图片视觉解析改动是否遵守 `docs/contracts/image-parse-results.md`（`image-json` 协议、`includesLayout` / `includesTranslation` 边界）？
 - 设置项、缓存键或同步数据结构变更是否向后兼容旧版本用户数据，不会导致升级后配置丢失或崩溃？
 
 ### 3.5 异步竞态、状态与资源释放
-- 网页翻译、流式响应、YouTube 字幕切换、文件/图片分阶段处理中，是否正确处理取消（`AbortSignal`）、迟到响应覆盖新状态、重复触发等问题？
+- 网页翻译、流式响应与视觉解析处理中，是否正确处理取消（`AbortSignal`）、迟到响应覆盖新状态、重复触发等问题？
 - MutationObserver / IntersectionObserver、DOM 事件监听、定时器、Web Worker 或大型缓存对象是否按生命周期清理，避免内存泄漏？
 
 ### 3.6 改动克制性、注释与测试覆盖
@@ -154,3 +152,4 @@ description: Perform thorough, high-signal, read-only code and Pull Request revi
 ```
 
 > 若审查对象为英文外部 PR 且用户需要对外回复，可在报告末尾追加 `## 4. 英文 PR 评审评论草稿`，仅保留礼貌、聚焦 P0/P1 的核心意见。
+/P1 的核心意见。

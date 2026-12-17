@@ -7,7 +7,6 @@ export const PROVIDER_CAPABILITIES = Object.freeze([
   "detectLanguage",
   "dictionary",
   "suggest",
-  "segmentSubtitle",
   "transcribe",
   "recognizeText",
   "parseImage",

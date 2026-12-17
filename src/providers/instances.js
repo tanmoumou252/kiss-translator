@@ -1,8 +1,4 @@
-import {
-  PROVIDER_CAPABILITIES,
-  providerError,
-  validateEnabledCapabilities,
-} from "./capabilities";
+import { PROVIDER_CAPABILITIES, providerError } from "./capabilities";
 import { providerHelpers } from "./sdk";
 
 // createServiceInstance 及外部插件提示词依赖已随插件体系删除；
@@ -147,7 +143,6 @@ export function validateFieldCapabilities(service, fields, permissions = {}) {
       );
   }
 }
-
 
 export function projectInstanceConfig(instance) {
   const config = { ...instance.pluginConfig };

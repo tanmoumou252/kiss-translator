@@ -341,24 +341,6 @@ export const blobToBase64 = (blob) => {
 };
 
 /**
- * 字节数格式化为人类可读体积（由 localAi/core/progress.ts 迁入，字幕缓存统计消费）
- * @param {number} n 字节数
- * @returns {string}
- */
-export function formatBytes(n) {
-  if (!Number.isFinite(n) || n < 0) return "-";
-  if (n < 1024) return `${n} B`;
-  const units = ["KB", "MB", "GB", "TB"];
-  let v = n;
-  let i = -1;
-  do {
-    v /= 1024;
-    i++;
-  } while (v >= 1024 && i < units.length - 1);
-  return `${v.toFixed(v >= 100 ? 0 : v >= 10 ? 1 : 2)} ${units[i]}`;
-}
-
-/**
  * 容错率极高的 JSON 字符串解析函数，支持自动补齐两端的花括号 "{}"
  * @param {string} str JSON 字符串
  * @returns {object} 解析成功的对象，若失败返回空对象 {}

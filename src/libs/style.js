@@ -57,7 +57,7 @@ const registerBuiltinKeyframes = (createKeyframes) => {
   return { gradientFlow, blink, glow };
 };
 
-// 设置预览和文件翻译仍使用默认 Emotion 实例中的关键帧。
+// 设置预览仍使用默认 Emotion 实例中的关键帧。
 const previewKeyframes = registerBuiltinKeyframes(keyframes);
 
 let textEmotion;

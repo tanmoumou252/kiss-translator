@@ -102,4 +102,3 @@ test.each(["line", "xml", "json"])(
     expect(resolved.batchUserPrompt).toContain("{{segments}}");
   }
 );
-

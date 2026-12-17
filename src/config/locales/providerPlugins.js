@@ -371,46 +371,6 @@ export const PROVIDER_PLUGINS_I18N = {
     ru: "Предыдущая подсказка недоступна; используется стандартная",
   },
 
-
-
-
-
-  plugin_the_downloaded_version_or_fingerprint_differs_from_the_synced_index_us:
-    {
-      zh: "下载包与同步索引的版本或指纹不一致，请通过下载安装明确更新模板",
-      en: "The downloaded version or fingerprint differs from the synced index. Use Download and install to update the template explicitly.",
-      zh_TW: "下載包與同步索引的版本或指紋不一致，請通過下載安裝明確更新模板",
-      ja: "同期インデックスとバージョンまたは指紋が異なります。「ダウンロードしてインストール」でテンプレートを更新してください。",
-      ko: "다운로드한 버전 또는 지문이 동기화 인덱스와 다릅니다. 다운로드 및 설치로 템플릿을 업데이트하세요.",
-      tr: "İndirilen sürüm veya parmak izi eşitlenen dizinden farklı. Şablonu İndir ve kur ile güncelleyin.",
-      vi: "Phiên bản hoặc dấu vân tay khác chỉ mục đồng bộ. Dùng Tải và cài đặt để cập nhật mẫu.",
-      ru: "Версия или отпечаток пакета отличается от синхронизированного индекса. Обновите шаблон через «Скачать и установить».",
-    },
-  plugin_no_external_plugins_installed_import_a_zip_or_local_folder_or_enter_a_:
-    {
-      zh: "尚未安装外部插件。可导入 ZIP、本地文件夹或填写 GitHub 项目 / ZIP 地址。",
-      en: "No external plugins installed. Import a ZIP or local folder, or enter a GitHub project / ZIP URL.",
-      zh_TW:
-        "尚未安裝外部插件。可導入 ZIP、本地文件夾或填寫 GitHub 項目 / ZIP 地址。",
-      ja: "外部プラグインはありません。ZIP、フォルダーをインポートするか、GitHub / ZIP URLを入力してください。",
-      ko: "외부 플러그인이 없습니다. ZIP이나 폴더를 가져오거나 GitHub / ZIP URL을 입력하세요.",
-      tr: "Harici eklenti yok. ZIP veya klasör içe aktarın ya da GitHub / ZIP URL'si girin.",
-      vi: "Chưa có plugin ngoài. Nhập ZIP, thư mục hoặc URL GitHub / ZIP.",
-      ru: "Внешние плагины не установлены. Импортируйте ZIP, папку или укажите URL GitHub / ZIP.",
-    },
-  plugin_uninstall_and_remove_its_synced_index_existing_instances_and_their_sna:
-    {
-      zh: "卸载 {0} 并移除同步索引？{1} 个已有实例及其配置仍保留。需要停止访问时请停用或删除服务实例。",
-      en: "Uninstall {0} and remove its synced index? {1} existing instances and their configuration will be retained. Disable or delete service instances to stop access.",
-      zh_TW:
-        "卸載 {0} 並移除同步索引？{1} 個已有實例及其設定仍保留。需要停止存取時請停用或刪除服務實例。",
-      ja: "{0} と同期インデックスを削除しますか？{1} 件のサービスと設定は保持されます。アクセスを止めるにはサービスを無効化または削除してください。",
-      ko: "{0} 및 동기화 인덱스를 제거할까요? 기존 서비스 {1}개와 설정은 유지됩니다. 접근을 중지하려면 서비스를 비활성화하거나 삭제하세요.",
-      tr: "{0} ve eşitlenen dizini kaldırılsın mı? {1} hizmet ve ayarları korunur. Erişimi durdurmak için hizmetleri devre dışı bırakın veya silin.",
-      vi: "Gỡ {0} và chỉ mục đồng bộ? Giữ {1} dịch vụ và cấu hình. Tắt hoặc xóa dịch vụ để ngừng truy cập.",
-      ru: "Удалить {0} и индекс? Сервисы ({1}) и настройки сохранятся. Для прекращения доступа отключите или удалите сервисы.",
-    },
-
   plugin_configuration_saved: {
     zh: "配置已保存",
     en: "Configuration saved",
@@ -503,17 +463,6 @@ export const PROVIDER_PLUGINS_I18N = {
     vi: "Kết quả",
     ru: "Результат",
   },
-  plugin_default_templates_in_the_current_package_existing_instances_may_use_di:
-    {
-      zh: "当前插件包的默认模板，不代表已有服务实例实际使用的提示词。",
-      en: "Default templates in the current package; existing instances may use different prompts.",
-      zh_TW: "當前插件包的默認模板，不代表已有服務實例實際使用的提示詞。",
-      ja: "現在のパッケージの既定テンプレートです。既存のインスタンスのプロンプトとは異なる場合があります。",
-      ko: "현재 패키지의 기본 템플릿입니다. 기존 인스턴스의 프롬프트와 다를 수 있습니다.",
-      tr: "Geçerli paketin varsayılan şablonlarıdır; mevcut örnekler farklı istemler kullanabilir.",
-      vi: "Mẫu mặc định của gói hiện tại; dịch vụ hiện có có thể dùng lời nhắc khác.",
-      ru: "Шаблоны текущего пакета; существующие экземпляры могут использовать другие промпты.",
-    },
   plugin_capability_test: {
     zh: "能力测试",
     en: "Capability test",
@@ -754,26 +703,6 @@ export const PROVIDER_PLUGINS_I18N = {
     tr: "Öneriler",
     vi: "Gợi ý",
     ru: "Подсказки",
-  },
-  capability_segmentSubtitle: {
-    zh: "字幕断句",
-    en: "Subtitle segmentation",
-    zh_TW: "字幕斷句",
-    ja: "字幕分割",
-    ko: "자막 분할",
-    tr: "Altyazı bölümleme",
-    vi: "Chia câu phụ đề",
-    ru: "Разбиение субтитров",
-  },
-  capability_transcribe: {
-    zh: "语音识别（ASR）",
-    en: "Transcription",
-    zh_TW: "語音辨識（ASR）",
-    ja: "文字起こし",
-    ko: "음성 전사",
-    tr: "Ses dökümü",
-    vi: "Chép lời",
-    ru: "Транскрипция",
   },
   capability_recognizeText: {
     zh: "文字识别（OCR）",

@@ -192,10 +192,7 @@ export const mergeRules = (baseRule, overrideRule) => {
   });
 
   // 4. 合并数字数值类型属性
-  [
-    "splitLength",
-    "transOnlyRevertDelay",
-  ].forEach((key) => {
+  ["splitLength", "transOnlyRevertDelay"].forEach((key) => {
     if (overrideRule[key] && overrideRule[key] !== GLOBAL_KEY) {
       merged[key] = overrideRule[key];
     }

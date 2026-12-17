@@ -2,17 +2,14 @@ import { browser } from "../libs/browser";
 import { isExt } from "../libs/client";
 import { injectExternalJs, injectInlineJs } from "../libs/injector";
 import { shadowRootInjector } from "./shadowroot";
-import { XMLHttpRequestInjector } from "./xmlhttp";
 
 // 注入脚本名称映射常数
 export const INJECTOR = {
-  subtitle: "injector-subtitle.js", // 字幕劫持注入器名称
   shadowroot: "injector-shadowroot.js", // Shadow DOM 挂载监听器名称
 };
 
 // 注入器脚本实现映射表
 const injectorMap = {
-  [INJECTOR.subtitle]: XMLHttpRequestInjector,
   [INJECTOR.shadowroot]: shadowRootInjector,
 };
 

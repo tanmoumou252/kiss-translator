@@ -1,5 +1,5 @@
 import { getBuiltinServiceDefinition } from "../builtin-plugins/definitions";
-import { hasPromptPair, resolvePromptPair } from "../providers/sdk/template";
+import { hasPromptPair } from "../providers/sdk/template";
 import { withDefaultPromptInput } from "../providers/defaultPrompts";
 import { getSupportedCapabilityDescriptor } from "../providers/capabilities";
 import {
@@ -20,7 +20,6 @@ import {
   defaultDictPromptEnRu,
   defaultDictPromptEnVi,
   defaultDictUserPrompt,
-  defaultSubtitlePrompt,
   API_SPE_TYPES,
   GEMINI_GENERATE_CONTENT_URL,
   OPT_TRANS_GEMINI,
@@ -51,7 +50,6 @@ export const PROMPT_SLUG_NOBATCH_TRANSLATION_CONCISE =
 export const PROMPT_SLUG_BATCH_TRANSLATION_JSON = "batch-translation-json";
 export const PROMPT_SLUG_BATCH_TRANSLATION_XML = "batch-translation-xml";
 export const PROMPT_SLUG_BATCH_TRANSLATION_LINE = "batch-translation-line";
-export const PROMPT_SLUG_SUBTITLE_SEGMENTATION = "subtitle-segmentation";
 export const PROMPT_SLUG_DICTIONARY_EN_ZH = "dictionary-en-zh";
 export const PROMPT_SLUG_DICTIONARY_EN_JA = "dictionary-en-ja";
 export const PROMPT_SLUG_DICTIONARY_EN_KO = "dictionary-en-ko";
@@ -65,18 +63,14 @@ export const PROMPT_MODE_GLOBAL = "global";
 // 定义提示词所属的分类，用于在界面和逻辑中进行归类区分
 export const PROMPT_CATEGORY_BATCH_SYSTEM = "batch system prompt";
 export const PROMPT_CATEGORY_USER = "user prompt";
-export const PROMPT_CATEGORY_SUBTITLE = "subtitle prompt";
 export const PROMPT_CATEGORY_DICTIONARY = "dictionary prompt";
-export const PROMPT_CATEGORY_SUMMARY = "summary prompt";
 export const PROMPT_CATEGORY_VLM = "vlm prompt";
 export const DEFAULT_VLM_PROMPT_SLUG = "vlm-document";
 // 允许在设置界面“提示词管理”中展示和维护的分类列表
 export const PROMPT_TEMPLATE_CATEGORIES = [
   PROMPT_CATEGORY_USER,
   PROMPT_CATEGORY_BATCH_SYSTEM,
-  PROMPT_CATEGORY_SUBTITLE,
   PROMPT_CATEGORY_DICTIONARY,
-  PROMPT_CATEGORY_SUMMARY,
   PROMPT_CATEGORY_VLM,
 ];
 
@@ -84,31 +78,7 @@ export const PROMPT_TEMPLATE_CATEGORIES = [
 export const DEFAULT_NOBATCH_PROMPT_SLUG =
   PROMPT_SLUG_NOBATCH_TRANSLATION_CONCISE;
 export const DEFAULT_BATCH_PROMPT_SLUG = PROMPT_SLUG_BATCH_TRANSLATION_JSON;
-export const DEFAULT_SUBTITLE_PROMPT_SLUG = PROMPT_SLUG_SUBTITLE_SEGMENTATION;
 export const DEFAULT_DICTIONARY_PROMPT_SLUG = PROMPT_SLUG_DICTIONARY_EN_ZH;
-export const PROMPT_SLUG_DEFAULT_VIDEO_SUMMARY = "default_video_summary";
-export const DEFAULT_SUMMARY_PROMPT_SLUG = PROMPT_SLUG_DEFAULT_VIDEO_SUMMARY;
-
-export const DEFAULT_SUMMARY_PROMPT = {
-  slug: PROMPT_SLUG_DEFAULT_VIDEO_SUMMARY,
-  category: PROMPT_CATEGORY_SUMMARY,
-  nameKey: "preset_prompt_default_video_summary",
-  name: "视频总结",
-  systemPrompt: `Summarize the video using the provided title, description, and transcript. Write the entire summary, including headings, in {{to}}.
-
-Use the transcript as the primary source and the title and description as context. Include only information supported by the input. Do not invent facts or conclusions.
-
-Output Markdown with two sections:
-- Overview: 1–2 sentences describing the main topic.
-- Key Takeaways: up to 5 distinct bullet points, with a short bold label for each. Use fewer points when the content does not support 5.
-
-Translate the section headings into {{to}}. Return only the summary, without a preamble or Markdown code fences.`,
-  userPrompt: `Title: {{title}}
-Description: {{description}}
-
-Transcript:
-{{transcript}}`,
-};
 
 // 配置数据结构的版本号（用于检测并执行数据迁移升级逻辑）
 export const SETTINGS_VERSION_V1 = 1;
@@ -118,7 +88,9 @@ export const SETTINGS_VERSION_V4 = 4;
 export const SETTINGS_VERSION_V5 = 5;
 // V6：撤销文件翻译/本地 AI/图片翻译/插件宿主/版本更新检测的存量设置清理。
 export const SETTINGS_VERSION_V6 = 6;
-export const CURRENT_SETTINGS_VERSION = SETTINGS_VERSION_V6;
+// V7：移除字幕翻译板块（含 ASR/视频摘要/断句演练场）的存量设置清理。
+export const SETTINGS_VERSION_V7 = 7;
+export const CURRENT_SETTINGS_VERSION = SETTINGS_VERSION_V7;
 
 /**
  * 预设的提示词列表。包含了系统出厂自带的各种场景提示词模板。
@@ -191,14 +163,6 @@ export const PRESET_PROMPTS = [
     userPrompt: defaultBatchUserPromptLines,
   },
   {
-    slug: PROMPT_SLUG_SUBTITLE_SEGMENTATION,
-    category: PROMPT_CATEGORY_SUBTITLE,
-    nameKey: "preset_prompt_subtitle_segmentation",
-    name: "Subtitle AI segmentation",
-    systemPrompt: defaultSubtitlePrompt,
-    userPrompt: "",
-  },
-  {
     slug: PROMPT_SLUG_DICTIONARY_EN_ZH,
     category: PROMPT_CATEGORY_DICTIONARY,
     nameKey: "preset_prompt_dictionary_en_zh",
@@ -238,7 +202,6 @@ export const PRESET_PROMPTS = [
     systemPrompt: defaultDictPromptEnRu,
     userPrompt: defaultDictUserPrompt,
   },
-  DEFAULT_SUMMARY_PROMPT,
 ];
 
 const PRESET_PROMPT_SLUGS = new Set(
@@ -308,9 +271,7 @@ export function getAllPrompts(userPrompts = []) {
 export function normalizeCustomPrompts(userPrompts = []) {
   return (Array.isArray(userPrompts) ? userPrompts : [])
     .map(normalizePrompt)
-    .filter(
-      (prompt) => prompt.slug && !isPresetPromptSlug(prompt.slug)
-    )
+    .filter((prompt) => prompt.slug && !isPresetPromptSlug(prompt.slug))
     .map(({ slug, category, name, protocol, systemPrompt, userPrompt }) => ({
       slug,
       category,
@@ -496,9 +457,7 @@ export function getPromptCategoryDisplayName(category, i18n) {
   const keyMap = {
     [PROMPT_CATEGORY_BATCH_SYSTEM]: "prompt_category_batch_system",
     [PROMPT_CATEGORY_USER]: "prompt_category_user",
-    [PROMPT_CATEGORY_SUBTITLE]: "prompt_category_subtitle",
     [PROMPT_CATEGORY_DICTIONARY]: "prompt_category_dictionary",
-    [PROMPT_CATEGORY_SUMMARY]: "prompt_category_summary",
     [PROMPT_CATEGORY_VLM]: "prompt_category_vlm",
   };
 
@@ -567,16 +526,6 @@ export function getTranslationPromptDisplayName(prompt = {}, i18n) {
 }
 
 /**
- * 获取所有可用的“字幕翻译/分句”提示词选项
- *
- * @param {Array} prompts 全部可用提示词列表
- * @returns {Array}
- */
-export function getSubtitlePromptOptions(prompts = []) {
-  return getPromptOptions(prompts, PROMPT_CATEGORY_SUBTITLE);
-}
-
-/**
  * 获取 AI 词典可选提示词列表。
  *
  * 仅返回词典分类，供接口配置页和划词翻译框设置页复用。
@@ -628,10 +577,6 @@ export function resolveVlmPrompt(userPrompts = [], slug, api) {
   ).userPrompt;
 }
 
-export function getSummaryPromptOptions(prompts = []) {
-  return getPromptOptions(prompts, PROMPT_CATEGORY_SUMMARY);
-}
-
 function hasPromptReference(source = {}, promptSlugFieldName, promptSlug) {
   return (
     hasOwn(source, promptSlugFieldName) &&
@@ -647,7 +592,6 @@ export function removeLegacyApiPromptIds(apiSetting = {}) {
   if (
     !hasOwn(apiSetting, "batchPromptId") &&
     !hasOwn(apiSetting, "nobatchPromptId") &&
-    !hasOwn(apiSetting, "subtitlePromptId") &&
     !hasOwn(apiSetting, "dictPromptId")
   ) {
     return apiSetting;
@@ -656,7 +600,6 @@ export function removeLegacyApiPromptIds(apiSetting = {}) {
   const nextApiSetting = { ...apiSetting };
   delete nextApiSetting.batchPromptId;
   delete nextApiSetting.nobatchPromptId;
-  delete nextApiSetting.subtitlePromptId;
   delete nextApiSetting.dictPromptId;
 
   return nextApiSetting;
@@ -678,14 +621,6 @@ const LEGACY_API_PROMPT_MIGRATIONS = [
     systemPromptFieldName: "nobatchPrompt",
     userPromptFieldName: "nobatchUserPrompt",
     promptSlugFieldName: "nobatchPromptSlug",
-  },
-  {
-    promptType: "subtitle",
-    promptLabel: "Subtitle prompt",
-    category: PROMPT_CATEGORY_SUBTITLE,
-    systemPromptFieldName: "subtitlePrompt",
-    userPromptFieldName: "",
-    promptSlugFieldName: "subtitlePromptSlug",
   },
   {
     promptType: "dict",
@@ -751,16 +686,6 @@ function isStoredPromptListNormalized(sourcePrompts = [], normalizedPrompts) {
         JSON.stringify(normalizedPrompts[index])
     );
   });
-}
-
-function removeLegacySubtitlePromptId(subtitleSetting) {
-  if (!subtitleSetting || !hasOwn(subtitleSetting, "segPromptId")) {
-    return subtitleSetting;
-  }
-
-  const nextSubtitleSetting = { ...subtitleSetting };
-  delete nextSubtitleSetting.segPromptId;
-  return nextSubtitleSetting;
 }
 
 function removeApiPromptTextFields(apiSetting, migration) {
@@ -850,8 +775,6 @@ export function migrateSettingPromptsToV2(setting = {}) {
     storedCustomPrompts,
     customPrompts
   );
-  const subtitleSetting = removeLegacySubtitlePromptId(setting.subtitleSetting);
-  const hasSubtitleSettingChanges = subtitleSetting !== setting.subtitleSetting;
   const customPromptState = {
     prompts: [...customPrompts],
     promptBySlug: createPromptSlugIndex([...PRESET_PROMPTS, ...customPrompts]),
@@ -935,10 +858,6 @@ export function migrateSettingPromptsToV2(setting = {}) {
     ? customPromptState.prompts
     : customPrompts;
 
-  if (hasSubtitleSettingChanges) {
-    nextSetting.subtitleSetting = subtitleSetting;
-  }
-
   return nextSetting;
 }
 
@@ -1006,7 +925,7 @@ export function migrateSettingToV4(setting = {}) {
 
 /**
  * 删除某个自定义提示词后，级联更新所有引用了该提示词的接口配置。
- * 遍历各个 API 和字幕设置，如果它们正在使用被删除的提示词（根据 promptSlug 判断），
+ * 遍历各个 API，如果它们正在使用被删除的提示词（根据 promptSlug 判断），
  * 则将它们回退重置为对应类型的系统默认提示词（DEFAULT_***_PROMPT_SLUG）。
  *
  * @param {Object} setting 完整的配置对象
@@ -1060,15 +979,6 @@ export function removePromptReferences(setting = {}, promptSlug) {
       hasApiChanges = true;
     }
 
-    if (hasPromptReference(api, "subtitlePromptSlug", promptSlug)) {
-      nextApi = {
-        ...nextApi,
-        subtitlePromptSlug: DEFAULT_SUBTITLE_PROMPT_SLUG,
-      };
-      delete nextApi.subtitlePrompt;
-      hasApiChanges = true;
-    }
-
     if (hasPromptReference(api, "dictPromptSlug", promptSlug)) {
       nextApi = {
         ...nextApi,
@@ -1086,11 +996,6 @@ export function removePromptReferences(setting = {}, promptSlug) {
     return nextApi;
   });
 
-  const hasSubtitlePromptReference = hasPromptReference(
-    setting?.subtitleSetting,
-    "segPromptSlug",
-    promptSlug
-  );
   const hasTranboxDictPromptReference = hasPromptReference(
     setting?.tranboxSetting,
     "aiDictPromptSlug",
@@ -1104,7 +1009,6 @@ export function removePromptReferences(setting = {}, promptSlug) {
 
   if (
     !hasApiChanges &&
-    !hasSubtitlePromptReference &&
     !hasTranboxDictPromptReference &&
     !hasTranboxPromptReference
   ) {
@@ -1115,14 +1019,6 @@ export function removePromptReferences(setting = {}, promptSlug) {
 
   if (hasApiChanges) {
     nextSetting.transApis = transApis;
-  }
-
-  if (hasSubtitlePromptReference) {
-    nextSetting.subtitleSetting = {
-      ...(setting?.subtitleSetting || {}),
-      segPromptMode: PROMPT_MODE_FOLLOW_API,
-      segPromptSlug: DEFAULT_SUBTITLE_PROMPT_SLUG,
-    };
   }
 
   if (hasTranboxDictPromptReference) {
@@ -1140,22 +1036,6 @@ export function removePromptReferences(setting = {}, promptSlug) {
   }
 
   return nextSetting;
-}
-
-export function resolveSummaryPrompt(api = {}, prompt) {
-  if (hasPromptPair(prompt?.systemPrompt, prompt?.userPrompt)) return prompt;
-  if (api.provider && api.provider.implementation?.kind !== "native") {
-    const selected = withDefaultPromptInput(api, "summarize", {});
-    return {
-      ...prompt,
-      systemPrompt: selected.instructions,
-      userPrompt: selected.userPrompt,
-    };
-  }
-  return {
-    ...prompt,
-    ...resolvePromptPair(null, null, DEFAULT_SUMMARY_PROMPT),
-  };
 }
 
 // Resolve blank raw pairs without mutating saved settings.
@@ -1262,14 +1142,9 @@ export function resolveEmptyApiPrompts(api = {}, requestedCapability) {
  *
  * @param {Object} apiSetting 单个接口配置
  * @param {Array} userPrompts 用户自定义提示词列表
- * @param {Object} subtitleSetting 字幕相关的特殊全局配置
  * @returns {Object} 填充了实际提示词文本的 API 配置副本
  */
-export function resolveApiPromptSettings(
-  apiSetting = {},
-  userPrompts = [],
-  subtitleSetting = {}
-) {
+export function resolveApiPromptSettings(apiSetting = {}, userPrompts = []) {
   if (!apiSetting) {
     return apiSetting;
   }
@@ -1354,42 +1229,6 @@ export function resolveApiPromptSettings(
     nextApiSetting.nobatchUserPrompt = nobatchPrompt.userPrompt;
   }
 
-  const useGlobalSubtitlePrompt =
-    subtitleSetting?.segPromptMode === PROMPT_MODE_GLOBAL;
-  const hasSubtitlePromptReference = hasPromptReferenceField(
-    nextApiSetting,
-    "subtitlePromptSlug"
-  );
-  const hasSubtitlePromptInlineValue = hasOwn(nextApiSetting, "subtitlePrompt");
-  const subtitlePromptSlug = useGlobalSubtitlePrompt
-    ? getPromptFieldValue(
-        subtitleSetting,
-        "segPromptSlug",
-        DEFAULT_SUBTITLE_PROMPT_SLUG
-      )
-    : getPromptFieldValue(
-        nextApiSetting,
-        "subtitlePromptSlug",
-        DEFAULT_SUBTITLE_PROMPT_SLUG
-      );
-  const subtitlePrompt = findPromptBySlugOrDefault(
-    userPrompts,
-    subtitlePromptSlug,
-    DEFAULT_SUBTITLE_PROMPT_SLUG
-  );
-
-  if (
-    subtitlePrompt &&
-    (useGlobalSubtitlePrompt ||
-      hasSubtitlePromptReference ||
-      !hasSubtitlePromptInlineValue)
-  ) {
-    if (!useGlobalSubtitlePrompt) {
-      nextApiSetting.subtitlePromptSlug = subtitlePrompt.slug;
-    }
-    nextApiSetting.subtitlePrompt = subtitlePrompt.systemPrompt;
-  }
-
   const hasDictPromptReference = hasPromptReferenceField(
     nextApiSetting,
     "dictPromptSlug"
@@ -1425,15 +1264,10 @@ export function resolveApiPromptSettings(
  *
  * @param {Array} transApis 接口配置列表
  * @param {Array} userPrompts 用户自定义提示词列表
- * @param {Object} subtitleSetting 字幕配置
  * @returns {Array} 解析后的接口配置列表
  */
-export function resolveApiPromptList(
-  transApis = [],
-  userPrompts = [],
-  subtitleSetting = {}
-) {
+export function resolveApiPromptList(transApis = [], userPrompts = []) {
   return (Array.isArray(transApis) ? transApis : []).map((api) =>
-    resolveApiPromptSettings(api, userPrompts, subtitleSetting)
+    resolveApiPromptSettings(api, userPrompts)
   );
 }

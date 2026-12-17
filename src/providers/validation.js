@@ -20,11 +20,6 @@ const polygon = (value) =>
       return area + x * ny - nx * y;
     }, 0)
   ) > 0;
-const interval = (value) =>
-  finite(value.start) &&
-  finite(value.end) &&
-  value.start >= 0 &&
-  value.end >= value.start;
 const requireValue = (valid, code, message) => {
   if (!valid) throw providerError(code, message);
 };
@@ -148,26 +143,6 @@ export function validateInput(capability, input) {
         "Invalid message content."
       );
     }
-  } else if (capability === "segmentSubtitle") {
-    items(input.items, code);
-    requireValue(
-      input.items.every(
-        (item) =>
-          interval(item) &&
-          (item.pauseMs === undefined ||
-            (finite(item.pauseMs) && item.pauseMs >= 0))
-      ),
-      code,
-      "Subtitle times must be ordered seconds."
-    );
-  } else if (capability === "transcribe") {
-    requireValue(asset(input.audio), code, "Audio asset is required.");
-    requireValue(
-      input.requireTimestamps === undefined ||
-        typeof input.requireTimestamps === "boolean",
-      code,
-      "requireTimestamps must be boolean."
-    );
   } else if (
     ["recognizeText", "parseImage", "analyzeLayout"].includes(capability)
   )
@@ -265,35 +240,6 @@ export function validateResult(capability, result, input, descriptor = {}) {
         [...actual].every((id) => expected.has(id)),
       code,
       "Translation IDs do not cover the input."
-    );
-  } else if (capability === "segmentSubtitle") {
-    requireValue(
-      Array.isArray(result.groups) && result.groups.length > 0,
-      code,
-      "Subtitle groups are required."
-    );
-    let cursor = 0;
-    for (const group of result.groups) {
-      requireValue(
-        object(group) &&
-          Array.isArray(group.ids) &&
-          group.ids.length > 0 &&
-          text(group.text) &&
-          (group.translation === undefined || text(group.translation)),
-        code,
-        "Invalid subtitle group."
-      );
-      for (const id of group.ids)
-        requireValue(
-          cursor < input.items.length && id === input.items[cursor++].id,
-          code,
-          "Subtitle groups must cover input once in order."
-        );
-    }
-    requireValue(
-      cursor === input.items.length,
-      code,
-      "Missing subtitle items."
     );
   } else if (capability === "detectLanguage") {
     requireValue(
@@ -395,46 +341,6 @@ export function validateResult(capability, result, input, descriptor = {}) {
         code,
         "Invalid reasoning text."
       );
-    if (capability === "transcribe") {
-      requireValue(
-        result.language === undefined ||
-          (text(result.language) && result.language.length <= 64),
-        code,
-        "Invalid transcription language."
-      );
-      requireValue(
-        result.languageConfidence === undefined ||
-          probability(result.languageConfidence),
-        code,
-        "Invalid language confidence."
-      );
-      requireValue(
-        result.languagePending === undefined ||
-          typeof result.languagePending === "boolean",
-        code,
-        "Invalid language detection state."
-      );
-      requireValue(
-        result.segments === undefined ||
-          (Array.isArray(result.segments) &&
-            result.segments.every(
-              (segment) =>
-                object(segment) && interval(segment) && text(segment.text)
-            )),
-        code,
-        "Invalid transcription segments."
-      );
-      requireValue(
-        !(input.requireTimestamps ?? descriptor.timestamps) ||
-          (Array.isArray(result.segments) &&
-            (!result.text.trim() ||
-              result.segments.some(
-                (segment) => segment.text.trim() && segment.end > segment.start
-              ))),
-        code,
-        "Declared timestamps are missing."
-      );
-    }
     if (["recognizeText", "parseImage"].includes(capability)) {
       requireValue(
         ["text", "markdown"].includes(result.format),

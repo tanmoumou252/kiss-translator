@@ -274,11 +274,10 @@ export default function FavWords() {
   // 全局生词管理 Hook，提供生词字典、单纯单词列表、合并导入与清空方法
   const { favList, wordList, mergeWords, clearWords } = useFavWords();
   const { setting } = useSetting();
-  const { transApis, prompts, subtitleSetting, tranboxSetting } =
-    setting || DEFAULT_SETTING;
+  const { transApis, prompts, tranboxSetting } = setting || DEFAULT_SETTING;
   const resolvedTransApis = useMemo(
-    () => resolveApiPromptList(transApis, prompts, subtitleSetting),
-    [prompts, subtitleSetting, transApis]
+    () => resolveApiPromptList(transApis, prompts),
+    [prompts, transApis]
   );
   const confirm = useConfirm();
 

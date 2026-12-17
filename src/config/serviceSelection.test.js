@@ -17,31 +17,28 @@ test.each([
   ["userscript", false],
   ["", false],
   [undefined, false],
-])(
-  "client %p never makes external instances available",
-  (client) => {
-    const previous = process.env.REACT_APP_CLIENT;
-    try {
-      if (client === undefined) delete process.env.REACT_APP_CLIENT;
-      else process.env.REACT_APP_CLIENT = client;
-      jest.isolateModules(() => {
-        const { isApiAvailableFor } = require("./serviceSelection");
-        const external = {
-          provider: {
-            apiVersion: 1,
-            implementation: { kind: "script" },
-            capabilities: { translate: {} },
-          },
-        };
-        // 外部插件执行面已删除：非 native 实例在任何客户端均不可用。
-        expect(isApiAvailableFor(external, "translate")).toBe(false);
-      });
-    } finally {
-      if (previous === undefined) delete process.env.REACT_APP_CLIENT;
-      else process.env.REACT_APP_CLIENT = previous;
-    }
+])("client %p never makes external instances available", (client) => {
+  const previous = process.env.REACT_APP_CLIENT;
+  try {
+    if (client === undefined) delete process.env.REACT_APP_CLIENT;
+    else process.env.REACT_APP_CLIENT = client;
+    jest.isolateModules(() => {
+      const { isApiAvailableFor } = require("./serviceSelection");
+      const external = {
+        provider: {
+          apiVersion: 1,
+          implementation: { kind: "script" },
+          capabilities: { translate: {} },
+        },
+      };
+      // 外部插件执行面已删除：非 native 实例在任何客户端均不可用。
+      expect(isApiAvailableFor(external, "translate")).toBe(false);
+    });
+  } finally {
+    if (previous === undefined) delete process.env.REACT_APP_CLIENT;
+    else process.env.REACT_APP_CLIENT = previous;
   }
-);
+});
 
 test("native snapshots restrict scene features while preserving legacy tags", () => {
   const api = createBuiltinInstance("OpenAI", "native", "Native");

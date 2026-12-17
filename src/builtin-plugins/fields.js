@@ -27,7 +27,6 @@ const fieldTasks = {
     "rootMargin",
   ],
   dictionary: ["dictPromptSlug", "dictPrompt", "dictUserPrompt"],
-  segmentSubtitle: ["subtitlePromptSlug", "subtitlePrompt"],
   parseImage: ["vlmPromptSlug"],
 };
 const fieldCapabilities = (key) =>
@@ -59,7 +58,6 @@ export const builtinSettingFields = [
     "batchPromptSlug",
     "nobatchPromptSlug",
     "dictPromptSlug",
-    "subtitlePromptSlug",
     "vlmPromptSlug",
     "systemPrompt",
     "batchUserPrompt",
@@ -67,7 +65,6 @@ export const builtinSettingFields = [
     "nobatchUserPrompt",
     "dictPrompt",
     "dictUserPrompt",
-    "subtitlePrompt",
     "thinkingMode",
     "thinkingEffort",
     "streamRenderMode",

@@ -8,8 +8,7 @@ By participating in this project, you agree to abide by our [Code of Conduct](CO
 
 Make sure your contribution belongs in the right repository:
 
-- **Core extension, userscript, web UI, Local AI, file translation**: this repository (`fishjar/kiss-translator`)
-- **Provider plugins & custom API adapters**: [kiss-translator-plugins](https://github.com/fishjar/kiss-translator-plugins)
+- **Core extension, userscript, web UI**: this repository (`tanmoumou252/kiss-translator`)
 - **Website translation rules**: [kiss-rules](https://github.com/fishjar/kiss-rules)
 - **Self-hosted sync server**: [kiss-worker](https://github.com/fishjar/kiss-worker)
 
@@ -54,11 +53,11 @@ This repository uses a two-branch workflow:
 
    `pnpm check:pr` runs Prettier formatting, icon generation tests, and `CI=true` production builds for Web, iOS userscript, rules JSON, and Chrome extension (warnings are treated as errors under `CI=true`).
 
-   Also run the unit tests relevant to your changes (Jest via `CI=true pnpm test --watch=false <path>`, Vitest via `pnpm test:local-ai`, or Node tests such as `pnpm test:build`). See [docs/DEVELOPER.md](docs/DEVELOPER.md) for the full test matrix.
+   Also run the unit tests relevant to your changes (Jest via `CI=true pnpm test --watch=false <path>`, or Node tests such as `pnpm test:removal-audit`). See [docs/DEVELOPER.md](docs/DEVELOPER.md) for the full test matrix.
 
 5. **Commit messages**:
    - Follow [Conventional Commits](https://www.conventionalcommits.org/) style where practical, e.g.:
-     - `feat(subtitle): support ...`
+     - `feat(tranbox): support ...`
      - `fix(translator): resolve ...`
      - `docs: update developer guide`
      - `style: format code`

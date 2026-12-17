@@ -1,6 +1,4 @@
 import browser from "webextension-polyfill";
-import { captionCacheBackend } from "./subtitle/captionCacheBackground";
-import { MSG_YOUTUBE_CAPTION_CACHE } from "./config/msg";
 import { writeSiteRule } from "./libs/ruleEditorStorage";
 import {
   MSG_FETCH,
@@ -21,8 +19,6 @@ import {
   MSG_UPDATE_CSP,
   MSG_BUILTINAI_DETECT,
   MSG_BUILTINAI_TRANSLATE,
-  MSG_BUILTINAI_SUMMARIZE,
-  MSG_BUILTINAI_PROGRESS,
   CMD_TOGGLE_TRANSLATE,
   CMD_TOGGLE_TRANSLATE_ONLY,
   CMD_TOGGLE_STYLE,
@@ -48,6 +44,7 @@ import {
   getSettingWithDefault,
   tryInitDefaultData,
   runDataMigration,
+  purgeSubtitleCaches,
 } from "./libs/storage";
 import { trySyncSettingAndRules } from "./libs/sync";
 import { fetchHandle, fetchStreamNative } from "./libs/fetch";
@@ -63,11 +60,7 @@ import { logger } from "./libs/log";
 import { createDiagnosticsBackend } from "./libs/diagnostics/background";
 import { LOG_ACTION } from "./libs/diagnostics/record";
 import { setDiagnosticSink } from "./libs/diagnostics/transport";
-import {
-  chromeDetect,
-  chromeTranslate,
-  chromeSummarize,
-} from "./libs/builtinAI";
+import { chromeDetect, chromeTranslate } from "./libs/builtinAI";
 import { sha256 } from "./libs/utils";
 import { installStorageCoordinator } from "./libs/storageCoordination";
 import { isCurrentPopupDocument } from "./libs/popupDocument";
@@ -77,8 +70,6 @@ import {
   refreshPluginOriginRules,
 } from "./providers/originRulesBackground";
 import { installProviderRelay } from "./providers/background";
-import { ensureYoutubeBridgeRegistered } from "./libs/youtubeBridgeRegistration";
-import { installAsrCacheBackend } from "./subtitle/asr/cacheBackground";
 
 globalThis.__KISS_CONTEXT__ = "background";
 const diagnostics = createDiagnosticsBackend({
@@ -86,14 +77,7 @@ const diagnostics = createDiagnosticsBackend({
   getLevel: async () => (await getSettingWithDefault()).logLevel ?? 1,
 });
 setDiagnosticSink(diagnostics.append);
-void ensureYoutubeBridgeRegistered();
 installStorageCoordinator();
-installAsrCacheBackend(browser, undefined, {
-  getAudioCacheLimit: async () => {
-    const setting = await getSettingWithDefault();
-    return setting?.subtitleSetting?.audioCacheLimit ?? 100;
-  },
-});
 
 let openingOptionsPage = null;
 
@@ -670,10 +654,11 @@ async function getUiLanguage() {
  * 此时触发数据库默认初始化、右键菜单生成、CSP 网络过滤器注册、以及拉取网络订阅规则。
  */
 browser.runtime.onInstalled.addListener(async () => {
-  void ensureYoutubeBridgeRegistered();
   const uiLang = await getUiLanguage();
   await tryInitDefaultData(uiLang);
   if ((await runDataMigration()) === false) return;
+  // V7：迁移完成后一次性全清字幕翻译缓存（幂等；onblocked 跳过、下次启动重试）。
+  void purgeSubtitleCaches();
 
   // 在 Thunderbird 场景下注册特定的邮件脚本
   if (process.env.REACT_APP_CLIENT === CLIENT_THUNDERBIRD) {
@@ -693,8 +678,9 @@ browser.runtime.onInstalled.addListener(async () => {
  * 此时从本地恢复日志级别、清空不需要的翻译长缓存、重建右键菜单，并与云端同步设置、本地规则与订阅规则。
  */
 browser.runtime.onStartup.addListener(async () => {
-  void ensureYoutubeBridgeRegistered();
   if ((await runDataMigration()) === false) return;
+  // V7：迁移完成后一次性全清字幕翻译缓存（幂等；onblocked 跳过、下次启动重试）。
+  void purgeSubtitleCaches();
   const {
     clearCache,
     contextMenuType,
@@ -738,13 +724,7 @@ const injectToCurrentTab = async (func, args) => {
 };
 
 // 后台消息指令与对应处理器映射表
-const handleCaptionCache = captionCacheBackend(browser, async () => {
-  const setting = await getSettingWithDefault();
-  return setting?.subtitleSetting?.captionCacheLimit ?? 100;
-});
-
 const messageHandlers = {
-  [MSG_YOUTUBE_CAPTION_CACHE]: handleCaptionCache,
   [MSG_GET_FRAME_ID]: (_args, sender) =>
     Number.isInteger(sender?.frameId) ? sender.frameId : undefined,
   [MSG_VALIDATE_DOCUMENT]: (args, sender) =>
@@ -763,15 +743,6 @@ const messageHandlers = {
   [MSG_COMMAND_SHORTCUTS]: () => browser.commands.getAll(), // 获取 manifest 注册的所有快捷键
   [MSG_BUILTINAI_DETECT]: (args) => chromeDetect(args), // 触发 Chrome 127+ 内置 Gemini AI 语言检测
   [MSG_BUILTINAI_TRANSLATE]: (args) => chromeTranslate(args), // 触发 Chrome 内置 AI 翻译接口
-  [MSG_BUILTINAI_SUMMARIZE]: async (args, sender) => {
-    const tabId = sender?.tab?.id;
-    const onProgress = (progressData) => {
-      if (tabId != null) {
-        sendTabMsg(MSG_BUILTINAI_PROGRESS, progressData, undefined, tabId);
-      }
-    };
-    return chromeSummarize({ ...args, onProgress });
-  },
   [MSG_SET_LOGLEVEL]: (args) => logger.setLevel(args), // 修改运行时的日志记录等级
   [MSG_CLEAR_CACHES]: () => tryClearCaches(), // 清空翻译缓存
   [MSG_OPEN_SEPARATE_WINDOW]: () => openSeparateWindowWithSavedBounds(), // 打开独立翻译小窗口

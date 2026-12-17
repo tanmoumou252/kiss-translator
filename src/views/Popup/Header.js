@@ -18,10 +18,6 @@ export default function Header({
   const i18n = useI18n();
   const appName = process.env.REACT_APP_NAME || "KISS Translator";
 
-  const handleHomepage = () => {
-    window.open(process.env.REACT_APP_SITEURL, "_blank", "noopener,noreferrer");
-  };
-
   return (
     <header
       className={`kt-popup-header${onClose ? " kt-popup-header--content" : ""}`}
@@ -34,7 +30,6 @@ export default function Header({
       <button
         type="button"
         className="kt-popup-brand-button"
-        onClick={handleHomepage}
         aria-label={appName}
         title={`${appName} v${process.env.REACT_APP_VERSION}`}
       >

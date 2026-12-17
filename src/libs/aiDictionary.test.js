@@ -47,4 +47,3 @@ test("global dictionary selection validates category and both halves", () => {
       })
     ).toBeNull();
 });
-

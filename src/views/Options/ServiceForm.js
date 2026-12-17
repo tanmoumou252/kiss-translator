@@ -3,7 +3,6 @@ import { ContentCopyIcon } from "../../components/icons";
 import { useAlert } from "../../hooks/Alert";
 import ValidationInput from "../../hooks/ValidationInput";
 import { DEFAULT_HTTP_TIMEOUT } from "../../config/apiConstants";
-import { asrChunkDurationSeconds } from "../../subtitle/asr/timing";
 import { localizeServiceName } from "../../providers/localization";
 import { useProviderI18n } from "../../hooks/ProviderI18n";
 import {
@@ -18,7 +17,6 @@ import {
   Tooltip,
 } from "@mui/material";
 import { useI18n } from "../../hooks/I18n";
-import { useSetting } from "../../hooks/Setting";
 import {
   asrMaxDurationSeconds,
   DEFAULT_ASR_MAX_DURATION_SECONDS,
@@ -317,17 +315,6 @@ export function AsrDurationSetting({
           </option>
         </TextField>
       </Container>
-      {!invalid && (
-        <Typography
-          variant="caption"
-          sx={inline ? { gridColumn: "1 / -1" } : undefined}
-        >
-          {i18n("service_asr_effective_limit").replace(
-            "{seconds}",
-            String(asrChunkDurationSeconds(api))
-          )}
-        </Typography>
-      )}
     </Container>
   );
 }

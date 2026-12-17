@@ -1,8 +1,5 @@
 import { createNativeRegistry } from "./runtime";
-import {
-  handleNativeTranslate as handleTranslate,
-  handleNativeSummarize,
-} from "../apis/trans";
+import { handleNativeTranslate as handleTranslate } from "../apis/trans";
 import { OPT_TRANS_OPENAI } from "../config/api";
 import { apiTranslate } from "../apis";
 import { createRealtimeStreamParser } from "../libs/stream";
@@ -62,35 +59,6 @@ test("native LINE streaming keeps split break tags out of emitted deltas", async
     expect.objectContaining({ id: "first", text: "First\n\nSecond" }),
   ]);
 });
-
-test.each([undefined, {}, { systemPrompt: "Custom", userPrompt: "" }])(
-  "native summary dispatch preserves absence versus custom prompt (%#)",
-  async (prompt) => {
-    handleNativeSummarize.mockResolvedValueOnce("Summary");
-    const api = {
-      apiType: OPT_TRANS_OPENAI,
-      apiSlug: "summary",
-      useStream: false,
-    };
-    const registry = createNativeRegistry(() => api, {
-      nativeOptions: { prompt },
-    });
-    await registry.invoke("summary", "summarize", {
-      text: "Transcript",
-      document: { title: "Title", description: "Description" },
-      instructions: prompt?.systemPrompt,
-      userPrompt: prompt?.userPrompt,
-    }).result;
-    expect(handleNativeSummarize).toHaveBeenLastCalledWith(
-      expect.objectContaining({
-        title: "Title",
-        description: "Description",
-        transcript: "Transcript",
-        prompt,
-      })
-    );
-  }
-);
 
 test("old network VLM selections and snapshots cannot invoke a removed native handler", async () => {
   const registry = createNativeRegistry(() => ({

@@ -48,10 +48,6 @@ const extWebpack = (config, env) => {
     options: paths.appSrc + "/options.js", // 扩展设置页面
     background: paths.appSrc + "/background.js", // 扩展后台常驻脚本
     content: paths.appSrc + "/content.js", // 内容注入核心脚本
-    "injector-subtitle": paths.appSrc + "/injector-subtitle.js", // 字幕注入脚本
-    ...(process.env.REACT_APP_CLIENT === "firefox"
-      ? { "subtitle-bootstrap": paths.appSrc + "/subtitleBootstrap.js" }
-      : {}),
     "injector-shadowroot": paths.appSrc + "/injector-shadowroot.js", // ShadowRoot 拦截注入脚本
   };
 
@@ -211,9 +207,6 @@ const userscriptWebpack = (config, env) => {
 // @homepageURL   ${process.env.REACT_APP_HOMEPAGE}
 // @license       GPL-3.0
 // @match         *://*/*
-// @icon          ${process.env.REACT_APP_LOGOURL}
-// @downloadURL   ${process.env.REACT_APP_USERSCRIPT_DOWNLOADURL}
-// @updateURL     ${process.env.REACT_APP_USERSCRIPT_DOWNLOADURL}
 // @grant         GM.xmlHttpRequest
 // @grant         GM_xmlhttpRequest
 // @grant         GM.registerMenuCommand
@@ -463,7 +456,7 @@ const webWebpack = (config, env) => {
             filename: "content.html",
           }),
         ]
-      : []),
+      : [])
   );
 
   if (homepageOnly) {
@@ -495,36 +488,6 @@ module.exports = {
   webpack: webpackConfig,
   jest: (config) => {
     if (!process.env.REACT_APP_CLIENT) process.env.REACT_APP_CLIENT = "chrome";
-    // PCM resampling is Math-heavy; avoid Jest's cross-VM global lookup per sample.
-    config.extraGlobals = [
-      ...new Set([...(config.extraGlobals || []), "Math"]),
-    ];
-    // googlevideo ships ESM only; exercise the pinned parser/protos in Jest 27.
-    const googlevideoRoot = path.dirname(
-      fs.realpathSync(
-        path.join(__dirname, "node_modules/googlevideo/package.json")
-      )
-    );
-    const googlevideoRequire = require("module").createRequire(
-      path.join(googlevideoRoot, "package.json")
-    );
-    config.moduleNameMapper = {
-      ...config.moduleNameMapper,
-      "^mp4box$": require.resolve("mp4box").replace(/\.js$/, ".cjs"),
-      "^googlevideo/(ump|protos)$": path.join(
-        googlevideoRoot,
-        "dist/src/exports/$1.js"
-      ),
-      "^@bufbuild/protobuf/wire$": googlevideoRequire.resolve(
-        "@bufbuild/protobuf/wire"
-      ),
-    };
-    config.transformIgnorePatterns = [
-      "[/\\\\]node_modules[/\\\\](?!(?:\\.pnpm[/\\\\])?(?:googlevideo(?:@|[/\\\\])|@bufbuild(?:\\+|[/\\\\])protobuf(?:@|[/\\\\])))",
-      ...(config.transformIgnorePatterns || []).filter(
-        (pattern) => !pattern.includes("node_modules")
-      ),
-    ];
     return config;
   },
   devServer: (configFunction) => (proxy, allowedHost) => {

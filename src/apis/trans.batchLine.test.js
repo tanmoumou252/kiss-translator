@@ -19,12 +19,7 @@ const { TextDecoder, TextEncoder } = require("util");
 global.TextEncoder = global.TextEncoder || TextEncoder;
 global.TextDecoder = global.TextDecoder || TextDecoder;
 
-import {
-  genTransReq,
-  handleTranslate,
-  alignBatchTranslations,
-  buildSubtitleSystemPrompt,
-} from "./trans";
+import { genTransReq, handleTranslate, alignBatchTranslations } from "./trans";
 import {
   DEFAULT_API_LIST,
   OPT_TRANS_OPENAI,
@@ -438,12 +433,6 @@ describe("Batch Translation Protocols & Custom Batch User Prompt", () => {
       for (const message of JSON.parse(init.body).messages) {
         expect(message.content).toBe("|||||||{{unknown}}");
       }
-      expect(
-        buildSubtitleSystemPrompt({
-          subtitlePrompt: template,
-          docInfo: { title: null },
-        })
-      ).toBe("|||||||{{unknown}}");
     });
 
     test.each([

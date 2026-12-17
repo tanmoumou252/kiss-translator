@@ -8,7 +8,7 @@ import { CheckBoxIcon, CheckBoxOutlineBlankIcon } from "./icons";
  * 语义仍由宿主行承载（role="option" + aria-selected，或
  * role="menuitemcheckbox" + aria-checked）；本字形对读屏隐藏，
  * data-checked 只是样式与测试的机器钩子。颜色沿用行内 currentColor，
- * 挂在 kt 令牌作用域之外（YouTube 播放器 DOM）时由调用方显式传 style.color。
+ * 挂在 kt 令牌作用域之外时由调用方显式传 style.color。
  */
 export default function MenuCheckGlyph({
   checked = false,

@@ -204,7 +204,6 @@ jest.mock("./Tranbox", () => mockEmptyPage);
 jest.mock("./FavWords", () => mockEmptyPage);
 jest.mock("./Playground", () => mockSettingsPage("playground-page"));
 jest.mock("./MouseHover", () => mockEmptyPage);
-jest.mock("./Subtitle", () => mockEmptyPage);
 jest.mock("./StylesSetting", () => mockEmptyPage);
 
 const hosts = new Set();

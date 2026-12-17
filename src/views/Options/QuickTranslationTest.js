@@ -18,7 +18,7 @@ export default function QuickTranslationTest({
 }) {
   const i18n = useI18n();
   const alert = useAlert();
-  const { setting: { prompts, subtitleSetting, uiLang } = {} } = useSetting();
+  const { setting: { prompts, uiLang } = {} } = useSetting();
   const [loading, setLoading] = useState(false);
   const activeTest = useRef(null);
   useEffect(
@@ -37,11 +37,7 @@ export default function QuickTranslationTest({
       onBusyChange?.(true);
       const text = "The quick brown fox jumps over the lazy dog.";
 
-      const apiSetting = resolveApiPromptSettings(
-        { ...api },
-        prompts,
-        subtitleSetting
-      );
+      const apiSetting = resolveApiPromptSettings({ ...api }, prompts);
 
       // 测试译文目标语言跟随界面语言；界面语言为英文（与原文相同）时回退到简体中文
       const fromLang = "en";

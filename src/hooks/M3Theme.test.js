@@ -10,7 +10,6 @@ import MuiAlert from "@mui/material/Alert";
 import MuiAutocomplete from "@mui/material/Autocomplete";
 import MuiChip from "@mui/material/Chip";
 import MuiCircularProgress from "@mui/material/CircularProgress";
-import MuiMenu from "@mui/material/Menu";
 import MuiMenuItem from "@mui/material/MenuItem";
 import MuiSelect from "@mui/material/Select";
 import MuiTextField from "@mui/material/TextField";
@@ -328,11 +327,9 @@ test("scopes the resolved Material 3 palette to its root", () => {
   expect(capturedTheme.components.MuiMenu.styleOverrides.paper).toMatchObject({
     borderRadius: 4,
   });
-  // 列表内缩服务域限定在统一度量域（.kt-subtitle-menus）内：弹窗系 paper
-  // 自管几何，不得吃到该内缩（负向锁：直挂 padding 键不得存在）。
-  expect(capturedTheme.components.MuiMenu.styleOverrides.list).toEqual({
-    ".kt-subtitle-menus &": { padding: "8px 8px" },
-  });
+  // Menu 列表内缩已随字幕度量域（.kt-subtitle-menus）移除：弹窗系 paper
+  // 自管几何，styleOverrides 不得再出现 list 内缩键（负向锁）。
+  expect(capturedTheme.components.MuiMenu.styleOverrides.list).toBeUndefined();
   const iconButtonRoot =
     capturedTheme.components.MuiIconButton.styleOverrides.root;
   const defaultIconButton = iconButtonRoot({
@@ -891,39 +888,6 @@ describe("lucide builtin icon contracts", () => {
       container.querySelector(".kt-m3-root").style.getPropertyValue("--kt-icon")
     ).not.toBe("#a5bfc5");
     unmount();
-  });
-
-  test("scopes the Menu list inset to the subtitle metric domain and leaves popovers untouched", () => {
-    const anchorA = document.createElement("button");
-    const anchorB = document.createElement("button");
-    const subtitleDomain = document.createElement("div");
-    subtitleDomain.className = "kt-subtitle-menus";
-    document.body.appendChild(anchorA);
-    document.body.appendChild(anchorB);
-    document.body.appendChild(subtitleDomain);
-    const { unmount } = renderThemed(
-      <>
-        <MuiMenu open anchorEl={anchorA} container={subtitleDomain}>
-          <MuiMenuItem value="a">a</MuiMenuItem>
-        </MuiMenu>
-        <MuiMenu open anchorEl={anchorB}>
-          <MuiMenuItem value="b">b</MuiMenuItem>
-        </MuiMenu>
-      </>
-    );
-    const lists = document.querySelectorAll(".MuiMenu-list");
-    expect(lists).toHaveLength(2);
-    // 统一度量域内：8px 内缩（垂直+水平）在场。
-    expect(getComputedStyle(lists[0]).paddingTop).toBe("8px");
-    expect(getComputedStyle(lists[0]).paddingLeft).toBe("8px");
-    // 弹窗腿（默认 Portal 挂 body，域外父链断裂）：paper 自管几何，列表
-    // 回落 MUI 默认纵 8 横 0——内缩不可达。
-    expect(getComputedStyle(lists[1]).paddingTop).toBe("8px");
-    expect(getComputedStyle(lists[1]).paddingLeft).toBe("0px");
-    unmount();
-    anchorA.remove();
-    anchorB.remove();
-    subtitleDomain.remove();
   });
 });
 

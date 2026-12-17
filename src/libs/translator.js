@@ -5012,8 +5012,7 @@ overflow-wrap: anywhere !important;`;
 
     const apiSetting = resolveApiPromptSettings(
       withScenePrompt(rawApiSetting, scene),
-      this.#setting.prompts,
-      this.#setting.subtitleSetting
+      this.#setting.prompts
     );
 
     const glossary = { ...terminology.resolved.glossary };

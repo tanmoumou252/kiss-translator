@@ -3,7 +3,7 @@
     "message": "シンプル翻訳"
   },
   "app_description": {
-    "message": "ウェブ対訳、YouTube対訳字幕、選択辞書、画像・スクショ、PDF/EPUB、ローカルAI対応のオープンソース翻訳拡張。"
+    "message": "ウェブ対訳、選択辞書、入力欄翻訳と多彩な内蔵AIサービスに対応したオープンソース翻訳拡張。"
   },
   "translate_selection": {
     "message": "「%s」を翻訳"

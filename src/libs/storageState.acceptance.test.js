@@ -1,4 +1,4 @@
-import { STOKEY_WORDS, STOKEY_SYNC, KV_WORDS_KEY } from "../config";
+import { STOKEY_WORDS, KV_WORDS_KEY } from "../config";
 
 jest.mock("./log", () =>
   jest.requireActual("../testUtils/scopedLogMock").withScopedLogMock(
@@ -103,7 +103,6 @@ function loadContext(runtime, background = false) {
       ...require("./storageCoordination"),
       ...require("./storage"),
       ...require("./storageState"),
-      ...require("../subtitle/favoriteWords"),
     };
   });
   return context;
@@ -233,21 +232,6 @@ test("an explicit replacement is checked against storage rather than a stale pre
   const result = await secondState.save({ original: {} });
   expect(result.changed).toBe(true);
   expect(await second.getWords()).toEqual({ original: {} });
-});
-
-test("favorite completion includes a single data and metadata commit", async () => {
-  const { runtime, first } = await setup();
-  runtime.values[STOKEY_SYNC] = JSON.stringify({
-    syncMeta: { [KV_WORDS_KEY]: { updateAt: 100, syncAt: 110 } },
-  });
-  expect(
-    await first.saveFavoriteWordIfMissing("first", { definition: "first word" })
-  ).toBe(true);
-  expect((await first.getSync()).syncMeta[KV_WORDS_KEY].updateAt).toBe(300);
-  expect(runtime.storage.local.set).toHaveBeenCalledTimes(1);
-  expect(
-    Object.keys(runtime.storage.local.set.mock.calls[0][0]).sort()
-  ).toEqual([STOKEY_WORDS, STOKEY_SYNC].sort());
 });
 
 test("an explicit removal remains null after real storage invalidations", async () => {

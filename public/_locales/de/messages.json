@@ -3,7 +3,7 @@
     "message": "KISS Übersetzer"
   },
   "app_description": {
-    "message": "Open-Source-Übersetzer für Webseiten, YouTube-Untertitel, PDF/EPUB, Screenshots und lokale Offline-KI."
+    "message": "Open-Source-Übersetzer für Webseiten, Textauswahl und Eingabefelder mit integrierten KI-Diensten und Sync."
   },
   "translate_selection": {
     "message": "\"%s\" übersetzen"

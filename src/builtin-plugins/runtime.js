@@ -29,8 +29,6 @@ import { resolveBuiltinCapabilities } from "./capabilities";
 import {
   handleNativeTranslate as handleTranslate,
   handleNativeDict as handleDict,
-  handleNativeSummarize as handleSummarize,
-  handleNativeSubtitle as handleSubtitle,
 } from "../apis/trans";
 
 function languageOptions(input, api, nativeOptions = {}) {
@@ -192,47 +190,6 @@ const handlers = {
       onStreamChunk,
     });
     return { text, format: "markdown" };
-  },
-  async summarize(input, api, ctx) {
-    return {
-      text: await handleSummarize({
-        ...ctx.nativeOptions,
-        transcript: input.text,
-        title: ctx.nativeOptions?.title ?? input.document?.title,
-        description:
-          ctx.nativeOptions?.description ??
-          input.document?.description ??
-          input.context,
-        to: input.language,
-        prompt:
-          input.instructions !== undefined || input.userPrompt !== undefined
-            ? { systemPrompt: input.instructions, userPrompt: input.userPrompt }
-            : ctx.nativeOptions?.prompt,
-        apiSetting: api,
-        signal: ctx.signal,
-      }),
-    };
-  },
-  async segmentSubtitle(input, api, ctx) {
-    const result = await handleSubtitle({
-      ...ctx.nativeOptions,
-      events: input.items,
-      from: input.sourceLanguage || "auto",
-      to: input.targetLanguage,
-      apiSetting: {
-        ...api,
-        useStream: Boolean(ctx.nativeOptions?.onSubtitleChunk && api.useStream),
-      },
-      docInfo: ctx.nativeOptions?.docInfo || { summary: input.context || "" },
-      signal: ctx.signal,
-    });
-    return {
-      groups: result.map((cue) => ({
-        ids: input.items.slice(cue._si, cue._ei + 1).map((item) => item.id),
-        text: cue.text,
-        translation: cue.translation,
-      })),
-    };
   },
 };
 

@@ -3,12 +3,10 @@ import ReactDOM from "react-dom/client";
 import Options from "./views/Options";
 import { registerI18n } from "./config/i18n";
 import { RULE_EDITOR_I18N } from "./config/i18n.ruleEditor";
-import { SUBTITLE_PLAYGROUND_I18N } from "./config/locales/subtitlePlayground";
 import { TERMINOLOGY_PLAYGROUND_I18N } from "./config/locales/terminologyPlayground";
 import { CUSTOM_API_HELP_I18N } from "./config/locales/customApiHelp";
 
 registerI18n(RULE_EDITOR_I18N);
-registerI18n(SUBTITLE_PLAYGROUND_I18N);
 registerI18n(TERMINOLOGY_PLAYGROUND_I18N);
 registerI18n(CUSTOM_API_HELP_I18N);
 

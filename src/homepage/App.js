@@ -1,10 +1,8 @@
 import React, { useEffect, useMemo } from "react";
 import {
-  AutoAwesomeIcon,
   BoltIcon,
   Brightness4Icon,
   Brightness7Icon,
-  CodeIcon,
   ExtensionIcon,
   GitHubIcon,
   InputIcon,
@@ -12,10 +10,7 @@ import {
   LanguageIcon,
   OpenInNewIcon,
   RuleIcon,
-  SettingsIcon,
-  SubtitlesIcon,
   SyncIcon,
-  TelegramIcon,
   TerminalIcon,
   TranslateIcon,
   VisibilityIcon,
@@ -43,7 +38,6 @@ const featureIcons = [
   LanguageIcon,
   InputIcon,
   VisibilityIcon,
-  SubtitlesIcon,
   IntegrationInstructionsIcon,
   BoltIcon,
   RuleIcon,
@@ -127,18 +121,6 @@ function Header({
         justifyContent={{ xs: "space-between", md: "flex-end" }}
         sx={{ flexWrap: "wrap", rowGap: 1 }}
       >
-        <Button
-          component={Link}
-          href="https://t.me/+RRCu_4oNwrM2NmFl"
-          {...externalLinkProps}
-          startIcon={<TelegramIcon />}
-          endIcon={compact ? null : <OpenInNewIcon />}
-          variant="text"
-          color="inherit"
-          sx={{ minWidth: 0 }}
-        >
-          {content.navTelegram}
-        </Button>
         <Button
           component={Link}
           href={process.env.REACT_APP_HOMEPAGE}
@@ -246,52 +228,6 @@ function Hero({ content, tokens }) {
             {content.subtitle}
           </Typography>
         </Stack>
-        <Stack
-          direction={{ xs: "column", sm: "row" }}
-          spacing={1.4}
-          sx={{ width: { xs: "100%", sm: "auto" } }}
-        >
-          <Button
-            component={Link}
-            href="#install-matrix"
-            onClick={(e) => {
-              e.preventDefault();
-              document
-                .getElementById("install-matrix")
-                ?.scrollIntoView({ behavior: "smooth" });
-            }}
-            variant="contained"
-            size="large"
-            startIcon={<AutoAwesomeIcon />}
-            sx={{ minHeight: 48 }}
-          >
-            {content.installExtension}
-          </Button>
-          <Button
-            component={Link}
-            href={process.env.REACT_APP_USERSCRIPT_DOWNLOADURL}
-            variant="outlined"
-            size="large"
-            startIcon={<CodeIcon />}
-            sx={{ minHeight: 48 }}
-          >
-            {content.installUserscript}
-          </Button>
-          <Button
-            component={Link}
-            href={
-              process.env.NODE_ENV === "development"
-                ? "options.html"
-                : process.env.REACT_APP_OPTIONSPAGE
-            }
-            variant="text"
-            size="large"
-            startIcon={<SettingsIcon />}
-            sx={{ minHeight: 48 }}
-          >
-            {content.openOptions}
-          </Button>
-        </Stack>
         <Stack direction="row" spacing={1} sx={{ flexWrap: "wrap", rowGap: 1 }}>
           {content.status.map((item) => (
             <Chip
@@ -388,75 +324,10 @@ function Hero({ content, tokens }) {
             }}
           >
             <Box>{"> page.translate({ mode: 'bilingual' })"}</Box>
-            <Box>{"> subtitle.youtube({ aiSegment: true })"}</Box>
             <Box>{"> api.hooks({ streaming: true })"}</Box>
           </Box>
         </Stack>
       </Card>
-    </Box>
-  );
-}
-
-function InstallMatrix({ content, tokens }) {
-  return (
-    <Box id="install-matrix" component="section" sx={{ py: { xs: 3, sm: 5 } }}>
-      <SectionHeader
-        title={content.installTitle}
-        subtitle={content.installSubtitle}
-      />
-      <Box
-        sx={{
-          display: "grid",
-          gridTemplateColumns: {
-            xs: "1fr",
-            sm: "repeat(2, minmax(0, 1fr))",
-            lg: "repeat(3, minmax(0, 1fr))",
-          },
-          gap: 1.5,
-        }}
-      >
-        {content.installs.map((item) => (
-          <Card
-            key={item.name}
-            component={Link}
-            href={item.href}
-            {...externalLinkProps}
-            elevation={0}
-            underline="none"
-            sx={{
-              p: 2,
-              minHeight: 104,
-              border: `1px solid ${tokens.border}`,
-              bgcolor: tokens.panel,
-              color: "text.primary",
-              transition: "border-color 160ms ease, transform 160ms ease",
-              "&:hover": {
-                borderColor: tokens.borderStrong,
-                transform: "translateY(-2px)",
-              },
-            }}
-          >
-            <Stack
-              direction="row"
-              alignItems="flex-start"
-              justifyContent="space-between"
-              spacing={2}
-            >
-              <Box sx={{ minWidth: 0 }}>
-                <Typography variant="h6" sx={{ fontWeight: 760 }}>
-                  {item.name}
-                </Typography>
-                <Typography variant="body2" sx={{ color: "text.secondary" }}>
-                  {item.meta}
-                </Typography>
-              </Box>
-              <OpenInNewIcon
-                sx={{ color: "text.secondary", flex: "0 0 auto" }}
-              />
-            </Stack>
-          </Card>
-        ))}
-      </Box>
     </Box>
   );
 }
@@ -685,8 +556,6 @@ function Ecosystem({ content, tokens }) {
       <Stack direction="row" spacing={1} sx={{ flexWrap: "wrap", rowGap: 1 }}>
         {[
           "WebDAV",
-          "Plugins",
-          "Local AI",
           "Hooks",
           "Streaming",
           "Context memory",
@@ -789,7 +658,6 @@ function Homepage() {
           />
           <Hero content={content} tokens={tokens} />
           <VideoShowcase content={content} tokens={tokens} />
-          <InstallMatrix content={content} tokens={tokens} />
           <FeatureDashboard content={content} tokens={tokens} />
           <Ecosystem content={content} tokens={tokens} />
           <Donation content={content} tokens={tokens} />

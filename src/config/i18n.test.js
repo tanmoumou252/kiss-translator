@@ -2,7 +2,6 @@ import fs from "fs";
 import path from "path";
 import { parseSync } from "@babel/core";
 import { RULE_EDITOR_I18N } from "./i18n.ruleEditor";
-import { SUBTITLE_PLAYGROUND_I18N } from "./locales/subtitlePlayground";
 import { TERMINOLOGY_PLAYGROUND_I18N } from "./locales/terminologyPlayground";
 import { CUSTOM_API_HELP_I18N } from "./locales/customApiHelp";
 import { I18N, UI_LANGS, newI18n } from "./i18n";
@@ -108,7 +107,6 @@ test("all static UI translation keys are registered, including calls with a fall
   const dictionary = {
     ...I18N,
     ...RULE_EDITOR_I18N,
-    ...SUBTITLE_PLAYGROUND_I18N,
     ...TERMINOLOGY_PLAYGROUND_I18N,
     ...CUSTOM_API_HELP_I18N,
   };

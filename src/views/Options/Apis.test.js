@@ -89,7 +89,7 @@ jest.mock("../../hooks/Alert", () => ({
 jest.mock("../../hooks/Setting", () => {
   const { createContext, useContext } = jest.requireActual("react");
   const SettingContext = createContext({
-    setting: { prompts: [], subtitleSetting: {}, uiLang: "zh" },
+    setting: { prompts: [], uiLang: "zh" },
   });
   return {
     SettingProvider: SettingContext.Provider,
@@ -137,7 +137,7 @@ const { useApiList, useApiItem } = require("../../hooks/Api");
 
 function createApi(overrides = {}) {
   return {
-    enabledCapabilities: ["translate", "segmentSubtitle", "dictionary"],
+    enabledCapabilities: ["translate", "dictionary"],
     apiSlug: "OpenAI",
     apiName: "OpenAI",
     apiType: OPT_TRANS_OPENAI,
@@ -359,7 +359,6 @@ async function renderStatefulApis(apis, strictMode = false) {
     const [setting, setSetting] = useState({
       transApis: apis,
       prompts: [],
-      subtitleSetting: {},
       uiLang: "zh",
     });
     currentSetting = setting;

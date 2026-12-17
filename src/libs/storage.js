@@ -33,6 +33,8 @@ import {
   KV_SETTING_KEY,
   KV_RULES_KEY,
   KV_WORDS_KEY,
+  APP_LCNAME,
+  CACHE_NAME,
 } from "../config";
 import { resolveIconStyle } from "../styles/iconStyleStore";
 import { resolveIconColorHex } from "../styles/m3";
@@ -629,6 +631,109 @@ export const migrateRemovedFeatureSettings = (setting = {}) => {
   return next;
 };
 
+// --- 移除字幕翻译板块后的存量设置自愈迁移（V7，契约 C1）---
+// 删除面：字幕设置整键（判键不判值：垃圾类型同样整键删除）+
+// transApis[] 条目的字幕提示词引用（slug/内联/legacy id）+
+// setting.prompts 中字幕/总结类目的自定义提示词 + 遗留 id 引用。
+// 幂等纯函数：重复执行结果不变；transApis/prompts 缺失或非数组时跳过对应清理（类型门）。
+// 无删除发生时为纯 no-op（不动 version）；有删除时 version 提升为当前版本。
+// 删键字面量全部收敛在函数体内（C6 豁免清单按函数体范围豁免）。
+export const migrateSubtitleRemoval = (setting = {}) => {
+  const removedApiPromptKeys = [
+    "subtitlePromptSlug",
+    "subtitlePrompt",
+    "subtitlePromptId",
+  ];
+  const removedPromptCategories = new Set([
+    "subtitle prompt",
+    "summary prompt",
+  ]);
+  let changed = false;
+  const next = { ...setting };
+  if ("subtitleSetting" in next) {
+    delete next.subtitleSetting;
+    changed = true;
+  }
+  if (Array.isArray(next.transApis)) {
+    next.transApis = next.transApis.map((api) => {
+      if (!api || typeof api !== "object" || Array.isArray(api)) return api;
+      if (!removedApiPromptKeys.some((key) => key in api)) return api;
+      changed = true;
+      const nextApi = { ...api };
+      for (const key of removedApiPromptKeys) delete nextApi[key];
+      return nextApi;
+    });
+  }
+  if (Array.isArray(next.prompts)) {
+    const kept = next.prompts.filter(
+      (prompt) => !removedPromptCategories.has(prompt?.category)
+    );
+    if (kept.length !== next.prompts.length) {
+      changed = true;
+      next.prompts = kept;
+    }
+  }
+  if (!changed) return next;
+  next.version = CURRENT_SETTINGS_VERSION;
+  return next;
+};
+
+// --- 移除字幕翻译板块后的缓存全清（V7，契约 C1，异步一次性）---
+// 删除面：IndexedDB 字幕/ASR 两库 + CacheStorage 字幕/上下文两键（精确键删除，
+// 严禁前缀清空误伤网页翻译缓存 URL_CACHE_TRAN）+ localStorage ASR 语言偏好两键。
+// 存在性守卫：对应 API 缺失时跳过该项；deleteDatabase onblocked/onerror →
+// 记日志并跳过本次（下次启动重试，delete 语义天然幂等）。
+export const purgeSubtitleCaches = async () => {
+  const log = logger.child("storage");
+  if (typeof indexedDB !== "undefined" && indexedDB?.deleteDatabase) {
+    for (const name of ["kiss-youtube-captions", "kiss-youtube-asr"]) {
+      try {
+        const request = indexedDB.deleteDatabase(name);
+        request.onblocked = () => {
+          log.warn(
+            `Subtitle cache purge blocked; retry on next start: ${name}`
+          );
+        };
+        request.onerror = () => {
+          log.warn(`Subtitle cache purge failed; retry on next start: ${name}`);
+        };
+      } catch (err) {
+        log.warn("Subtitle cache purge failed; retry on next start:", err);
+      }
+    }
+  }
+  if (typeof caches !== "undefined" && caches?.open) {
+    try {
+      // 真实条目位于命名缓存 CACHE_NAME 内且键携带 ?query 后缀
+      // （libs/cache.js 与 apis 层 cacheInput 形态）；按前缀删除两键族，
+      // /translate 键族零误伤（保留面）。
+      const cache = await caches.open(CACHE_NAME);
+      const requests = await cache.keys();
+      for (const request of requests) {
+        const url = typeof request === "string" ? request : request.url;
+        if (
+          url.startsWith(`https://${APP_LCNAME}/subtitle`) ||
+          url.startsWith(`https://${APP_LCNAME}/context`)
+        ) {
+          await cache.delete(request);
+        }
+      }
+    } catch (err) {
+      log.warn("Subtitle cache purge failed:", err);
+    }
+  }
+  try {
+    for (const key of [
+      "kiss-youtube-asr-languages",
+      "kiss-youtube-asr-translation-languages",
+    ]) {
+      localStorage.removeItem(key);
+    }
+  } catch (err) {
+    log.warn("Subtitle cache purge failed:", err);
+  }
+};
+
 /** Return false if migration cannot persist settings; reads still reject. */
 export const runDataMigration = async () => {
   try {
@@ -754,6 +859,8 @@ export const runDataMigration = async () => {
       nextSetting = migrateSettingToV5(migrateSettingToV3(v2Setting));
       // V6：撤销功能面的存量键/实例清理（幂等，随链一次完成）。
       nextSetting = migrateRemovedFeatureSettings(nextSetting);
+      // V7：移除字幕翻译板块后的存量键清理（幂等，随链一次完成）。
+      nextSetting = migrateSubtitleRemoval(nextSetting);
     }
     if (needsThemeMigration) {
       nextSetting = {
@@ -789,6 +896,10 @@ export const normalizeStoredSetting = (rawSetting) => {
   // V6：撤销功能面的存量键/实例清理在每次读取入口幂等应用，
   // 保证未跑完持久化迁移的存量存储在内存路径同样自愈。
   setting = migrateRemovedFeatureSettings(setting);
+
+  // V7：移除字幕翻译板块后的存量键清理同样在读取入口幂等应用（版本无关，
+  // 覆盖断电态/浅合并复活残留）。
+  setting = migrateSubtitleRemoval(setting);
 
   if (typeof setting.darkMode === "boolean") {
     setting = { ...setting, darkMode: setting.darkMode ? "dark" : "light" };

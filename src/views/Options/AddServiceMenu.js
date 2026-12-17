@@ -105,7 +105,11 @@ export default function AddServiceMenu({ anchorEl, onClose, onSelect }) {
         }}
       >
         {submenu?.entries.map((entry) => (
-          <MenuItem key={entry.type} onClick={() => select(entry)} sx={{ gap: 1 }}>
+          <MenuItem
+            key={entry.type}
+            onClick={() => select(entry)}
+            sx={{ gap: 1 }}
+          >
             <ApiProviderIcon apiType={entry.type} />
             {entry.label}
           </MenuItem>

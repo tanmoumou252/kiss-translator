@@ -8,22 +8,17 @@
     </title>
     <meta
       name="description"
-      content="KISS Translator（简约翻译）是一个简约开源的双语对照翻译浏览器扩展与油猴脚本。支持网页对照翻译、划词查词、输入框翻译、YouTube 双语字幕、端侧本地 AI 及自定义 API 接口。A minimalist, open-source bilingual translation extension and userscript for webpages, YouTube subtitles, and custom AI APIs."
+      content="KISS Translator（简约翻译）是一个简约开源的双语对照翻译浏览器扩展与油猴脚本。支持网页对照翻译、划词查词、输入框翻译、海量内置翻译与 AI 服务及自定义 API 接口。A minimalist, open-source bilingual translation extension and userscript."
     />
     <meta
       name="keywords"
-      content="KISS Translator, 简约翻译, 双语翻译, 网页翻译, 油猴脚本, YouTube 双语字幕, 划词翻译, 本地AI, 翻译插件, bilingual translation, browser extension, userscript, webpage translation, YouTube subtitles, DeepSeek, OpenAI, DeepL, Google Translate"
+      content="KISS Translator, 简约翻译, 双语翻译, 网页翻译, 油猴脚本, 划词翻译, 术语库, 多端同步, bilingual translation, browser extension, userscript, webpage translation, DeepSeek, OpenAI, DeepL, Google Translate"
     />
     <meta name="author" content="Gabe" />
     <meta name="robots" content="index,follow,max-image-preview:large,max-snippet:-1,max-video-preview:-1" />
     <meta name="theme-color" content="#080b0f" />
 
-    <link rel="icon" href="%REACT_APP_SITEURL%/favicon.ico" />
-    <link rel="canonical" href="%REACT_APP_SITEURL%/" />
-
-    <link rel="alternate" hreflang="x-default" href="%REACT_APP_SITEURL%/" />
-    <link rel="alternate" hreflang="zh-CN" href="%REACT_APP_SITEURL%/" />
-    <link rel="alternate" hreflang="en" href="%REACT_APP_SITEURL%/" />
+    <link rel="icon" href="favicon.ico" />
 
     <!-- Open Graph / Facebook -->
     <meta property="og:type" content="website" />
@@ -34,10 +29,8 @@
     />
     <meta
       property="og:description"
-      content="全场景极客式翻译工具：网页双语对照、划词查词、输入框即时翻译、YouTube 双语字幕、文件翻译与端侧本地 AI。"
+      content="全场景极客式翻译工具：网页双语对照、划词查词、输入框即时翻译、海量内置翻译与 AI 服务、规则订阅与多端同步。"
     />
-    <meta property="og:url" content="%REACT_APP_SITEURL%/" />
-    <meta property="og:image" content="%REACT_APP_LOGOURL%" />
 
     <!-- Twitter -->
     <meta name="twitter:card" content="summary_large_image" />
@@ -47,9 +40,8 @@
     />
     <meta
       name="twitter:description"
-      content="全场景极客式翻译工具：网页双语对照、划词查词、输入框即时翻译、YouTube 双语字幕、文件翻译与端侧本地 AI。"
+      content="全场景极客式翻译工具：网页双语对照、划词查词、输入框即时翻译、海量内置翻译与 AI 服务、规则订阅与多端同步。"
     />
-    <meta name="twitter:image" content="%REACT_APP_LOGOURL%" />
 
     <!-- Structured Data (JSON-LD) -->
     <script type="application/ld+json">
@@ -60,8 +52,7 @@
         "alternateName": "简约翻译",
         "applicationCategory": "BrowserApplication",
         "operatingSystem": "Chrome, Edge, Firefox, Safari, Thunderbird, Userscript",
-        "description": "KISS Translator 是一个简约开源的双语对照翻译浏览器扩展与油猴脚本，支持网页对照翻译、划词查词、输入框翻译、YouTube 双语字幕、端侧本地 AI 及自定义 API 接口插件。",
-        "url": "%REACT_APP_SITEURL%/",
+        "description": "KISS Translator 是一个简约开源的双语对照翻译浏览器扩展与油猴脚本，支持网页对照翻译、划词查词、输入框翻译、海量内置翻译与 AI 服务及自定义 API 接口。",
         "codeRepository": "%REACT_APP_HOMEPAGE%",
         "license": "https://www.gnu.org/licenses/gpl-3.0.en.html",
         "offers": {
@@ -73,9 +64,7 @@
           "网页双语对照翻译",
           "划词查词与横向多服务对比",
           "输入框即时翻译",
-          "YouTube 双语智能合并与 AI 断句字幕",
-          "端侧本地离线 AI (WebGPU/Wasm)",
-          "自定义 API 插件生态",
+          "海量内置翻译与 AI 服务（含浏览器内置 AI）",
           "跨设备 WebDAV / KISS-Worker 同步"
         ]
       }
@@ -92,9 +81,8 @@
         <ul>
           <li><strong>网页双语翻译</strong>：保持原始排版，在原文旁显示译文，支持仅显示译文模式。</li>
           <li><strong>划词查词与悬停翻译</strong>：支持多服务对比、柯林斯生词本收藏。</li>
-          <li><strong>YouTube 双语字幕</strong>：基础合并算法与 AI 语义断句，提供字幕悬停查词与 AI 视频总结。</li>
-          <li><strong>文件翻译</strong>：支持 PDF 原文解析与表格公式识别、EPUB 电子书双语对照阅读导出、TXT/Markdown 与图片 OCR 翻译。</li>
-          <li><strong>本地 AI 与插件生态</strong>：端侧离线轻量模型支持，通过开源插件接入任意自定义 API。</li>
+          <li><strong>海量内置服务与浏览器内置 AI</strong>：支持批量聚合翻译、流式输出、上下文记忆、术语库与语音合成。</li>
+          <li><strong>规则与术语库</strong>：支持规则订阅与分享、可视化元素选取、专业术语库与自定义提示词模板。</li>
         </ul>
         <h2>支持的客户端</h2>
         <p>支持 Chrome、Edge、Firefox、Thunderbird 扩展及 Tampermonkey / Violentmonkey 油猴脚本与 iOS Safari。</p>

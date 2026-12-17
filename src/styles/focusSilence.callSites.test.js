@@ -25,7 +25,6 @@ const MENU_SURFACES = [
   path.join("views", "Action", "ContentFab.js"),
   path.join("views", "Popup", "PopupCont.js"),
   path.join("components", "TranslationPanel", "Header.js"),
-  path.join("subtitle", "youtubePlayerUi.js"),
 ];
 
 const productionFiles = (dir) =>
@@ -42,7 +41,6 @@ describe("handwritten menu items paint inset rings", () => {
     path.join(SRC, "components", "TranslationPanel", "styles.js"),
     "utf8"
   );
-  const SUBTITLE = readFileSync(path.join(SRC, "subtitle", "Menus.js"), "utf8");
 
   test("tranbox header menu uses an inset ring", () => {
     expect(TRANBOX).toContain(
@@ -50,15 +48,6 @@ describe("handwritten menu items paint inset rings", () => {
     );
     expect(TRANBOX).toContain(
       ".kt-tranbox-header__menu button:focus-visible { outline: 3px solid; outline-offset: -3px; box-shadow: none; }"
-    );
-  });
-
-  test("subtitle menus carry an inset ring plus the silent-focus suppression", () => {
-    expect(SUBTITLE).toContain("box-shadow: inset 0 0 0 3px #b8e0fa");
-    // 单源锁：字幕域消费 FOCUS_SILENT_CSS 字面量（单源常量），不含内联复刻抑制段。
-    expect(SUBTITLE).toContain("FOCUS_SILENT_CSS");
-    expect(SUBTITLE).not.toContain(
-      '[data-kt-focus-silent="true"][role="option"]:focus-visible,[data-kt-focus-silent="true"][role="menuitem"]:focus-visible'
     );
   });
 });
@@ -116,7 +105,6 @@ describe("menu surfaces must not call focus directly", () => {
         path.join("views", "Options", "SettingsCard.js"),
         path.join("views", "Options", "SettingsSearchTarget.js"),
         path.join("views", "Options", "ShortcutInput.js"),
-        path.join("views", "Options", "SubtitleSegmentationPlayground.js"),
         path.join("views", "Options", "SyncSetting.js"),
         path.join("views", "Popup", "PopupTextPanel.js"),
         // 上游 dev 文件：支持菜单关闭后对触发锚的程序化回焦，非菜单面。

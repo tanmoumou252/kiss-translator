@@ -160,7 +160,6 @@ test("timeouts include pending execution and pre-aborted calls never execute", a
   expect(execute).not.toHaveBeenCalled();
 });
 
-
 test("OpenAI responses reject truncation/refusal and streaming preserves reasoning and usage", () => {
   const request = buildChatRequest({
     baseUrl: "https://example.com/v1/",

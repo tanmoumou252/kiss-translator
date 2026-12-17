@@ -1,5 +1,4 @@
 import { argv, quote, $, ProcessOutput, fs, path, chalk } from "zx";
-import { copySubtitleSamplesToWeb } from "./subtitle-samples.mjs";
 
 // 在 Windows 上使用 cmd.exe，避免 zx 默认使用 WSL bash 导致 node not found
 if (process.platform === "win32") {
@@ -148,9 +147,6 @@ try {
       );
     }
     await fs.copy(licenseSource, path.join(userscriptDir, "icons-license.txt"));
-
-    // 字幕测试样本只随 GitHub Pages Web 产物发布，不进入任何插件压缩包。
-    await copySubtitleSamplesToWeb(targetDir);
 
     const { version } = await fs.readJson("package.json");
     await fs.writeFile(inDest("version.txt"), version);

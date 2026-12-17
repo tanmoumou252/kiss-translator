@@ -10,7 +10,6 @@ const {
   DEFAULT_INPUT_RULE,
   DEFAULT_MOUSE_HOVER_SETTING,
   DEFAULT_SETTING,
-  DEFAULT_SUBTITLE_SETTING,
   DEFAULT_TRANBOX_SETTING,
 } = require("./setting");
 const { DEFAULT_API_LIST, OPT_TRANS_MICROSOFT } = require("./api");
@@ -36,16 +35,10 @@ describe("translation box defaults", () => {
   test("uses Microsoft for every default translation entry point", () => {
     expect(DEFAULT_INPUT_RULE.apiSlug).toBe(OPT_TRANS_MICROSOFT);
     expect(DEFAULT_TRANBOX_SETTING.apiSlugs).toEqual([OPT_TRANS_MICROSOFT]);
-    expect(DEFAULT_SUBTITLE_SETTING.apiSlug).toBe(OPT_TRANS_MICROSOFT);
   });
 
   test("does not ignore any language by default", () => {
     expect(DEFAULT_TRANBOX_SETTING.skipLangs).toEqual([]);
-  });
-
-  test("does not remember the subtitle position by default", () => {
-    expect(DEFAULT_SUBTITLE_SETTING.rememberPosition).toBe(false);
-    expect(DEFAULT_SUBTITLE_SETTING.positionRatio).toBe(0.05);
   });
 
   test("follows the current page rule for hover bubbles by default", () => {

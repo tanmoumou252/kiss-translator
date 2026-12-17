@@ -35,10 +35,6 @@ jest.mock("./libs/blacklist", () => ({
   isInBlacklist: jest.fn(() => false),
 }));
 
-jest.mock("./subtitle/subtitle", () => ({
-  runSubtitle: jest.fn(),
-}));
-
 jest.mock("./libs/log", () =>
   jest.requireActual("./testUtils/scopedLogMock").withScopedLogMock(
     (() => ({
@@ -69,7 +65,6 @@ const {
 } = require("./libs/storage");
 const { matchRule } = require("./libs/rules");
 const { isInBlacklist } = require("./libs/blacklist");
-const { runSubtitle } = require("./subtitle/subtitle");
 const { injectInlineJs } = require("./libs/injector");
 const TranslatorManager = require("./libs/translatorManager").default;
 const { run } = require("./common");
@@ -201,7 +196,6 @@ describe("common iframe startup", () => {
     expect(matchRule).toHaveBeenCalledTimes(1);
     expect(TranslatorManager).toHaveBeenCalledTimes(1);
     expect(mockTranslatorManagerStart).toHaveBeenCalledTimes(1);
-    expect(runSubtitle).not.toHaveBeenCalled();
   });
 
   test("skips an about:blank iframe with no translatable text", async () => {
@@ -266,7 +260,6 @@ describe("common iframe startup", () => {
     expect(matchRule).toHaveBeenCalledTimes(1);
     expect(TranslatorManager).toHaveBeenCalledTimes(1);
     expect(mockTranslatorManagerStart).toHaveBeenCalledTimes(1);
-    expect(runSubtitle).toHaveBeenCalledTimes(1);
   });
 
   test("inverts the FAB visibility when the top-level page matches its exception list", async () => {
@@ -309,7 +302,6 @@ describe("common iframe startup", () => {
     expect(TranslatorManager).toHaveBeenCalledTimes(1);
     expect(TranslatorManager.mock.calls[0][0].transboxOnly).toBe(true);
     expect(mockTranslatorManagerStart).toHaveBeenCalledTimes(1);
-    expect(runSubtitle).not.toHaveBeenCalled();
   });
 
   test("skips non-PDF media documents before rule matching and manager startup", async () => {
@@ -320,7 +312,6 @@ describe("common iframe startup", () => {
     expect(matchRule).not.toHaveBeenCalled();
     expect(TranslatorManager).not.toHaveBeenCalled();
     expect(mockTranslatorManagerStart).not.toHaveBeenCalled();
-    expect(runSubtitle).not.toHaveBeenCalled();
   });
 
   test("creates legacy userscript GM shim before data migration", async () => {

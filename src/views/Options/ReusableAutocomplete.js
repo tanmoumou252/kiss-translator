@@ -84,8 +84,7 @@ export const resolvePopperTarget = (rootNode, container) => {
 // jsdom 不为影子根内 style 标签挂载 sheet（cssRules 不可用），speedy 的
 // insertRule 会让规则在测试与 DevTools 检视中双双不可读。
 const shadowCaches = new WeakMap();
-// 导出供裸 MUI Autocomplete 面（PluginInstanceFields.ProviderSettings）
-// 共用同一按根缓存：影子根与缓存键一一对应（WeakMap 防重建），两面的
+// 按根缓存的共用入口：影子根与缓存键一一对应（WeakMap 防重建），
 // 弹层样式注入同一影子根时共享同一份缓存。
 export const getShadowCache = (shadowRoot) => {
   if (!shadowCaches.has(shadowRoot)) {
@@ -145,10 +144,7 @@ const PopperCacheBridge = forwardRef(function PopperCacheBridge(
 });
 
 // 每根仅一份：head 与影子根各自独立去重（id 命中即跳过该根的注入），
-// 与 wordHover/YouTubeSubtitleList 同款注入范式。
 // CSS 自定义属性在目标元素继承链上求值，标签物理位置不改变 var() 解析结果。
-// 导出供裸 MUI Autocomplete 面（PluginInstanceFields.ProviderSettings）共用
-// 同一注入入口：该面可独立于任何本组件实例挂载，须自行兜底注入一次。
 export const ensurePseudoDropdownStyles = (rootNode) => {
   // head 注入仅限组件活在主文档（rootNode 为 Document 或挂载期未就绪的
   // null 回退路径，后者以全局 document 兜底）；组件在影子树内时向 head

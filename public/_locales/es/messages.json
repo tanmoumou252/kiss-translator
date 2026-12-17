@@ -3,7 +3,7 @@
     "message": "KISS Traductor"
   },
   "app_description": {
-    "message": "Traductor bilingüe open source para webs, subtítulos de YouTube, PDF/EPUB, capturas e IA local sin conexión."
+    "message": "Traductor bilingüe open source para webs, selecciones y campos de entrada con servicios de IA integrados y sincronización."
   },
   "translate_selection": {
     "message": "Traducir \"%s\""

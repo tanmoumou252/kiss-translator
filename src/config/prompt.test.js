@@ -2,24 +2,20 @@ import {
   DEFAULT_BATCH_PROMPT_SLUG,
   DEFAULT_DICTIONARY_PROMPT_SLUG,
   DEFAULT_NOBATCH_PROMPT_SLUG,
-  DEFAULT_SUBTITLE_PROMPT_SLUG,
   DEFAULT_VLM_PROMPT_SLUG,
   PRESET_PROMPTS,
   PROMPT_CATEGORY_BATCH_SYSTEM,
   PROMPT_CATEGORY_DICTIONARY,
-  PROMPT_CATEGORY_SUMMARY,
   PROMPT_SLUG_NOBATCH_TRANSLATION,
   PROMPT_SLUG_DICTIONARY_EN_JA,
   PROMPT_SLUG_DICTIONARY_EN_KO,
   PROMPT_SLUG_DICTIONARY_EN_RU,
   PROMPT_SLUG_DICTIONARY_EN_VI,
   PROMPT_MODE_FOLLOW_API,
-  PROMPT_MODE_GLOBAL,
   PROMPT_TEMPLATE_CATEGORIES,
   SETTINGS_VERSION_V2,
   SETTINGS_VERSION_V3,
   getDictionaryPromptOptions,
-  getSummaryPromptOptions,
   getPromptDisplayName,
   getAllTranslationPromptOptions,
   getTranslationPromptDisplayName,
@@ -46,7 +42,6 @@ import {
   defaultDictPromptEnRu,
   defaultDictPromptEnVi,
   defaultDictUserPrompt,
-  defaultSubtitlePrompt,
   defaultSystemPrompt,
   defaultSystemPromptJson,
 } from "./api";
@@ -101,7 +96,6 @@ describe("prompt settings", () => {
           systemPrompt: "custom batch system prompt",
           nobatchPrompt: "custom nobatch system prompt",
           nobatchUserPrompt: "custom nobatch user prompt",
-          subtitlePrompt: "custom subtitle prompt",
           dictPrompt: "custom dictionary system prompt",
           dictUserPrompt: "custom dictionary user prompt",
         },
@@ -114,7 +108,6 @@ describe("prompt settings", () => {
     expect(migrated.version).toBe(SETTINGS_VERSION_V2);
     expect(api.batchPromptSlug).toMatch(/^prompt_migrated_batch_/);
     expect(api.nobatchPromptSlug).toMatch(/^prompt_migrated_nobatch_/);
-    expect(api.subtitlePromptSlug).toMatch(/^prompt_migrated_subtitle_/);
     expect(api.dictPromptSlug).toMatch(/^prompt_migrated_dict_/);
     expect(migrated.prompts).toEqual(
       expect.arrayContaining([
@@ -129,18 +122,13 @@ describe("prompt settings", () => {
           userPrompt: "custom nobatch user prompt",
         }),
         expect.objectContaining({
-          slug: api.subtitlePromptSlug,
-          systemPrompt: "custom subtitle prompt",
-          userPrompt: "",
-        }),
-        expect.objectContaining({
           slug: api.dictPromptSlug,
           systemPrompt: "custom dictionary system prompt",
           userPrompt: "custom dictionary user prompt",
         }),
       ])
     );
-    expect(migrated.prompts).toHaveLength(4);
+    expect(migrated.prompts).toHaveLength(3);
 
     const migratedAgain = migrateSettingPromptsToV2(setting);
     expect(migratedAgain.transApis[0].batchPromptSlug).toBe(
@@ -148,9 +136,6 @@ describe("prompt settings", () => {
     );
     expect(migratedAgain.transApis[0].nobatchPromptSlug).toBe(
       api.nobatchPromptSlug
-    );
-    expect(migratedAgain.transApis[0].subtitlePromptSlug).toBe(
-      api.subtitlePromptSlug
     );
     expect(migratedAgain.transApis[0].dictPromptSlug).toBe(api.dictPromptSlug);
   });
@@ -164,7 +149,6 @@ describe("prompt settings", () => {
           systemPrompt: defaultSystemPrompt,
           nobatchPrompt: defaultNobatchPrompt,
           nobatchUserPrompt: defaultNobatchUserPrompt,
-          subtitlePrompt: defaultSubtitlePrompt,
           dictPrompt: defaultDictPrompt,
           dictUserPrompt: defaultDictUserPrompt,
         },
@@ -174,7 +158,6 @@ describe("prompt settings", () => {
     expect(migrated.transApis[0]).toMatchObject({
       batchPromptSlug: DEFAULT_BATCH_PROMPT_SLUG,
       nobatchPromptSlug: PROMPT_SLUG_NOBATCH_TRANSLATION,
-      subtitlePromptSlug: DEFAULT_SUBTITLE_PROMPT_SLUG,
       dictPromptSlug: DEFAULT_DICTIONARY_PROMPT_SLUG,
     });
     expect(migrated.prompts).toEqual([]);
@@ -188,47 +171,38 @@ describe("prompt settings", () => {
     expect(api.systemPrompt).toBe("");
     expect(api.nobatchPrompt).toBe("");
     expect(api.nobatchUserPrompt).toBe("");
-    expect(api.subtitlePrompt).toBe("");
     expect(api.dictPrompt).toBe("");
     expect(api.dictUserPrompt).toBe("");
 
     expect(resolveApiPromptSettings(api)).toMatchObject({
       batchPromptSlug: DEFAULT_BATCH_PROMPT_SLUG,
       nobatchPromptSlug: DEFAULT_NOBATCH_PROMPT_SLUG,
-      subtitlePromptSlug: DEFAULT_SUBTITLE_PROMPT_SLUG,
       dictPromptSlug: DEFAULT_DICTIONARY_PROMPT_SLUG,
       systemPrompt: defaultSystemPromptJson,
       nobatchPrompt: defaultNobatchPromptConcise,
       nobatchUserPrompt: defaultNobatchUserPromptConcise,
-      subtitlePrompt: defaultSubtitlePrompt,
       dictPrompt: defaultDictPrompt,
       dictUserPrompt: defaultDictUserPrompt,
     });
   });
 
-  test("cleans api and subtitle references when a custom prompt is deleted", () => {
+  test("cleans api references when a custom prompt is deleted", () => {
     const setting = {
       transApis: [
         {
           apiSlug: "openai",
           batchPromptSlug: "prompt_deleted",
           nobatchPromptSlug: "prompt_deleted",
-          subtitlePromptSlug: "prompt_deleted",
           dictPromptSlug: "prompt_deleted",
           systemPrompt: "deleted batch prompt",
           nobatchPrompt: "deleted nobatch system prompt",
           nobatchUserPrompt: "deleted nobatch user prompt",
-          subtitlePrompt: "deleted subtitle prompt",
           dictPrompt: "deleted dictionary prompt",
           dictUserPrompt: "deleted dictionary user prompt",
         },
       ],
       tranboxSetting: {
         aiDictPromptSlug: "prompt_deleted",
-      },
-      subtitleSetting: {
-        segPromptMode: PROMPT_MODE_GLOBAL,
-        segPromptSlug: "prompt_deleted",
       },
     };
 
@@ -237,28 +211,21 @@ describe("prompt settings", () => {
     expect(cleaned.transApis[0]).toMatchObject({
       batchPromptSlug: DEFAULT_BATCH_PROMPT_SLUG,
       nobatchPromptSlug: DEFAULT_NOBATCH_PROMPT_SLUG,
-      subtitlePromptSlug: DEFAULT_SUBTITLE_PROMPT_SLUG,
       dictPromptSlug: DEFAULT_DICTIONARY_PROMPT_SLUG,
     });
     expect(cleaned.transApis[0]).not.toHaveProperty("systemPrompt");
     expect(cleaned.transApis[0]).not.toHaveProperty("nobatchPrompt");
     expect(cleaned.transApis[0]).not.toHaveProperty("nobatchUserPrompt");
-    expect(cleaned.transApis[0]).not.toHaveProperty("subtitlePrompt");
     expect(cleaned.transApis[0]).not.toHaveProperty("dictPrompt");
     expect(cleaned.transApis[0]).not.toHaveProperty("dictUserPrompt");
     expect(cleaned.tranboxSetting).toMatchObject({
       aiDictPromptSlug: PROMPT_MODE_FOLLOW_API,
-    });
-    expect(cleaned.subtitleSetting).toMatchObject({
-      segPromptMode: PROMPT_MODE_FOLLOW_API,
-      segPromptSlug: DEFAULT_SUBTITLE_PROMPT_SLUG,
     });
 
     expect(resolveApiPromptSettings(cleaned.transApis[0])).toMatchObject({
       systemPrompt: defaultSystemPromptJson,
       nobatchPrompt: defaultNobatchPromptConcise,
       nobatchUserPrompt: defaultNobatchUserPromptConcise,
-      subtitlePrompt: defaultSubtitlePrompt,
       dictPrompt: defaultDictPrompt,
       dictUserPrompt: defaultDictUserPrompt,
     });
@@ -302,14 +269,9 @@ describe("prompt settings", () => {
             apiSlug: "openai",
             batchPromptId: "prompt_deleted",
             nobatchPromptId: "prompt_deleted",
-            subtitlePromptId: "prompt_deleted",
             dictPromptId: "prompt_deleted",
           },
         ],
-        subtitleSetting: {
-          segPromptMode: PROMPT_MODE_GLOBAL,
-          segPromptId: "prompt_deleted",
-        },
       },
       "prompt_deleted"
     );
@@ -320,14 +282,9 @@ describe("prompt settings", () => {
           apiSlug: "openai",
           batchPromptId: "prompt_deleted",
           nobatchPromptId: "prompt_deleted",
-          subtitlePromptId: "prompt_deleted",
           dictPromptId: "prompt_deleted",
         },
       ],
-      subtitleSetting: {
-        segPromptMode: PROMPT_MODE_GLOBAL,
-        segPromptId: "prompt_deleted",
-      },
     });
   });
 
@@ -338,8 +295,6 @@ describe("prompt settings", () => {
       batchPromptId: "prompt_deleted_batch",
       nobatchPromptSlug: "prompt_current_nobatch",
       nobatchPromptId: "prompt_deleted_nobatch",
-      subtitlePromptSlug: "prompt_current_subtitle",
-      subtitlePromptId: "prompt_deleted_subtitle",
       dictPromptSlug: "prompt_current_dict",
       dictPromptId: "prompt_deleted_dict",
     });
@@ -348,12 +303,10 @@ describe("prompt settings", () => {
       apiSlug: "openai",
       batchPromptSlug: "prompt_current_batch",
       nobatchPromptSlug: "prompt_current_nobatch",
-      subtitlePromptSlug: "prompt_current_subtitle",
       dictPromptSlug: "prompt_current_dict",
     });
     expect(cleaned).not.toHaveProperty("batchPromptId");
     expect(cleaned).not.toHaveProperty("nobatchPromptId");
-    expect(cleaned).not.toHaveProperty("subtitlePromptId");
     expect(cleaned).not.toHaveProperty("dictPromptId");
   });
 
@@ -492,24 +445,6 @@ describe("prompt settings", () => {
       /^\[单句\]\s+/
     );
   });
-
-  test("exposes summary prompt templates and provides default video summary preset", () => {
-    const summaryPrompts = getSummaryPromptOptions(PRESET_PROMPTS);
-    expect(summaryPrompts.length).toBeGreaterThan(0);
-
-    const defaultSummary = summaryPrompts.find(
-      (p) => p.slug === "default_video_summary"
-    );
-    expect(defaultSummary).toBeDefined();
-    expect(defaultSummary.category).toBe(PROMPT_CATEGORY_SUMMARY);
-    expect(defaultSummary.systemPrompt).toContain("{{to}}");
-    expect(defaultSummary.systemPrompt).toContain("Overview:");
-    expect(defaultSummary.systemPrompt).toContain("Key Takeaways:");
-    expect(defaultSummary.userPrompt).toContain("{{transcript}}");
-    expect(
-      UI_LANGS.every(([lang]) => I18N[defaultSummary.nameKey]?.[lang])
-    ).toBe(true);
-  });
 });
 
 describe("visual parsing prompt settings", () => {
@@ -587,7 +522,6 @@ describe("visual parsing prompt settings", () => {
     });
   });
 });
-
 
 test.each([false, true])(
   "inline batch pair is never completed from defaults (plugin=%s)",

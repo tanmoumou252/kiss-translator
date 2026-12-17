@@ -1,4 +1,3 @@
-import { resolveSummaryPrompt } from "../config";
 jest.mock("query-string", () => ({
   stringify: (obj) => new URLSearchParams(obj).toString(),
 }));
@@ -61,37 +60,10 @@ jest.mock("../libs/cacheDigest", () => ({
 jest.mock("./trans", () => ({
   handleTranslate: jest.fn(),
   handleDict: jest.fn(),
-  handleSubtitle: jest.fn(),
-  // 字幕缓存测试只关心最终提示词和稳定事件输入，不在这里重复测试提示词模板替换。
-  buildSubtitleSystemPrompt: ({ subtitlePrompt, docInfo }) =>
-    `${subtitlePrompt || ""}\n${docInfo?.title || ""}\n${docInfo?.summary || ""}`,
-  formatIndexSubtitleEvents: (events) =>
-    events.map((event, id) => {
-      const item = { id, text: event.text };
-      // 缓存测试使用 boundary-v3 输入，正间隔挂在停顿前的事件上。
-      if (id < events.length - 1) {
-        const pauseMs = Math.round(events[id + 1].start - event.end);
-        if (pauseMs > 0) item.pauseMs = pauseMs;
-      }
-      return item;
-    }),
-  handleSummarize: jest.fn(),
 }));
 
-import {
-  apiDict,
-  apiSubtitle,
-  apiTranslate,
-  apiSummarizeVideo,
-  getVideoSummarySignature,
-  apiSummarizeContext,
-} from "./index";
-import {
-  handleDict,
-  handleSubtitle,
-  handleTranslate,
-  handleSummarize,
-} from "./trans";
+import { apiDict, apiTranslate } from "./index";
+import { handleDict, handleTranslate } from "./trans";
 import { fetchData, fnPolyfill } from "../libs/fetch";
 import { getSetting } from "../libs/storage";
 import { withTimeout } from "../libs/utils";
@@ -107,8 +79,6 @@ import {
   OPT_TRANS_DEEPLX,
   OPT_TRANS_OPENAI,
   OPT_TRANS_QWENMT,
-  defaultContextSummaryPrompt,
-  DEFAULT_SUMMARY_PROMPT,
   resolveEmptyApiPrompts,
 } from "../config";
 
@@ -335,122 +305,6 @@ describe("selection context cache and batch isolation", () => {
       }
     }
   );
-});
-
-describe("apiSubtitle cache identity", () => {
-  const events = [{ start: 100, end: 900, text: "hello" }];
-
-  beforeEach(() => {
-    getHttpCachePolyfill.mockResolvedValue(null);
-    handleSubtitle.mockResolvedValue([
-      { start: 100, end: 900, text: "hello", translation: "你好" },
-    ]);
-    mockGetCacheDigest.mockImplementation(async (text, salt) =>
-      `${salt}:${text}`.padEnd(64, "a")
-    );
-  });
-
-  afterEach(() => {
-    jest.clearAllMocks();
-  });
-
-  test("includes chunk hash and rendered prompt signature without contextSig", async () => {
-    await apiSubtitle({
-      videoId: "video-1",
-      chunkSign: "100 --> 900",
-      fromLang: "en",
-      toLang: "zh-CN",
-      events,
-      apiSetting: {
-        ...getOpenAiApiSetting("translate"),
-        subtitlePrompt: "subtitle {{title}} {{summary}}",
-      },
-      docInfo: { title: "Title A", summary: "Summary A" },
-    });
-
-    const cacheInput = getHttpCachePolyfill.mock.calls[0][0];
-    expect(cacheInput).toContain("chunkHash=");
-    expect(cacheInput).toContain("promptSig=");
-    expect(cacheInput).toContain("segVer=4");
-    expect(cacheInput).not.toContain("contextSig=");
-    expect(mockGetCacheDigest).toHaveBeenCalledWith(
-      JSON.stringify([[0, "hello", 100, 900, 0]]),
-      "subtitle-chunk-v4"
-    );
-    expect(mockGetCacheDigest).toHaveBeenCalledWith(
-      expect.stringContaining("Summary A"),
-      "prompt-cache-default-pair-v5"
-    );
-  });
-
-  test("changes cache identity when the internal timeline or rendered context changes", async () => {
-    // 分别让时间轴和动态摘要产生不同摘要值，直接验证两部分缓存身份都会变化。
-    mockGetCacheDigest.mockImplementation(async (text, salt) => {
-      if (salt === "subtitle-chunk-v4") {
-        return (text.includes("901") ? "b" : "a").repeat(64);
-      }
-      return (text.includes("Summary B") ? "d" : "c").repeat(64);
-    });
-    const apiSetting = {
-      ...getOpenAiApiSetting("translate"),
-      subtitlePrompt: "subtitle {{summary}}",
-    };
-
-    await apiSubtitle({
-      videoId: "video-1",
-      chunkSign: "100 --> 900",
-      fromLang: "en",
-      toLang: "zh-CN",
-      events,
-      apiSetting,
-      docInfo: { summary: "Summary A" },
-    });
-    await apiSubtitle({
-      videoId: "video-1",
-      chunkSign: "100 --> 901",
-      fromLang: "en",
-      toLang: "zh-CN",
-      events: [{ ...events[0], end: 901 }],
-      apiSetting,
-      docInfo: { summary: "Summary B" },
-    });
-
-    const [firstCacheInput, secondCacheInput] =
-      getHttpCachePolyfill.mock.calls.map(([cacheInput]) => cacheInput);
-    expect(firstCacheInput).not.toBe(secondCacheInput);
-    expect(firstCacheInput).toContain(`chunkHash=${"a".repeat(16)}`);
-    expect(secondCacheInput).toContain(`chunkHash=${"b".repeat(16)}`);
-    expect(firstCacheInput).toContain(`promptSig=${"c".repeat(16)}`);
-    expect(secondCacheInput).toContain(`promptSig=${"d".repeat(16)}`);
-  });
-
-  test("includes boundary-v3 pauseMs in the v4 chunk hash", async () => {
-    const pauseEvents = [
-      { start: 0, end: 400, text: "hello" },
-      { start: 1250, end: 1800, text: "world" },
-    ];
-
-    await apiSubtitle({
-      videoId: "video-pause",
-      chunkSign: "0 --> 1800",
-      fromLang: "en",
-      toLang: "zh-CN",
-      events: pauseEvents,
-      apiSetting: {
-        ...getOpenAiApiSetting("translate"),
-        subtitlePrompt: "boundary-v3 prompt",
-      },
-    });
-
-    expect(mockGetCacheDigest).toHaveBeenCalledWith(
-      JSON.stringify([
-        [0, "hello", 0, 400, 850],
-        [1, "world", 1250, 1800, 0],
-      ]),
-      "subtitle-chunk-v4"
-    );
-    expect(getHttpCachePolyfill.mock.calls[0][0]).toContain("segVer=4");
-  });
 });
 
 describe("apiTranslate BuiltinAI timeout", () => {
@@ -906,37 +760,6 @@ describe("apiTranslate prompt queue isolation", () => {
     expect(queueKeys[0]).not.toBe(queueKeys[1]);
   });
 
-  test("does not include subtitle prompt in batch queue key", async () => {
-    await apiTranslate({
-      text: "hello",
-      fromLang: "en",
-      toLang: "zh-CN",
-      apiSetting: {
-        ...getOpenAiApiSetting("batch prompt A"),
-        subtitlePrompt: "subtitle prompt A",
-      },
-      useCache: false,
-    });
-    await apiTranslate({
-      text: "world",
-      fromLang: "en",
-      toLang: "zh-CN",
-      apiSetting: {
-        ...getOpenAiApiSetting("batch prompt A"),
-        subtitlePrompt: "subtitle prompt B",
-      },
-      useCache: false,
-    });
-
-    const queueKeys = getBatchQueue.mock.calls.map(([key]) => key);
-    const signedTexts = mockGetCacheDigest.mock.calls.map(([text]) => text);
-
-    expect(queueKeys).toHaveLength(2);
-    expect(queueKeys[0]).toBe(queueKeys[1]);
-    expect(signedTexts[0]).not.toContain("subtitle prompt A");
-    expect(signedTexts[1]).not.toContain("subtitle prompt B");
-  });
-
   test("does not include prompt slug in batch queue key", async () => {
     await apiTranslate({
       text: "hello",
@@ -1335,231 +1158,6 @@ describe("apiTranslate capture 透传", () => {
   });
 });
 
-describe("apiSummarizeVideo and getVideoSummarySignature cache identity", () => {
-  beforeEach(() => {
-    mockGetCacheDigest.mockReset();
-    mockGetCacheDigest.mockImplementation(async (text, salt = "") => {
-      let hash = 0;
-      const combined = `${text}#${salt}`;
-      for (let i = 0; i < combined.length; i++) {
-        hash = (hash * 31 + combined.charCodeAt(i)) >>> 0;
-      }
-      return hash.toString(16).padStart(16, "0").repeat(4);
-    });
-    handleSummarize.mockReset();
-    getHttpCachePolyfill.mockReset();
-    putHttpCachePolyfill.mockReset();
-  });
-
-  test.each([false, true])(
-    "empty prompt representations share an identity and old rendering versions do not (provider=%s)",
-    async (provider) => {
-      const args = {
-        videoId: "empty",
-        transcript: "Transcript",
-        apiSetting: {
-          apiSlug: "summary",
-          ...(provider && {
-            provider: {
-              implementation: { kind: "native" },
-              capabilities: { summarize: { handler: "summarize" } },
-            },
-          }),
-        },
-      };
-      const signatures = await Promise.all(
-        [
-          undefined,
-          null,
-          {},
-          { systemPrompt: "", userPrompt: "" },
-          { systemPrompt: " ", userPrompt: "\t" },
-          resolveSummaryPrompt(args.apiSetting),
-        ].map((prompt) => getVideoSummarySignature({ ...args, prompt }))
-      );
-      expect(new Set(signatures).size).toBe(1);
-      expect(mockGetCacheDigest.mock.calls[0][0]).toContain(
-        "prompt-cache-default-pair-v5"
-      );
-      expect(
-        await getVideoSummarySignature({
-          ...args,
-          prompt: { userPrompt: "{{transcript}}" },
-        })
-      ).not.toBe(signatures[0]);
-    }
-  );
-  test("automatic context summary explicitly selects its paired default templates", async () => {
-    handleSummarize.mockResolvedValueOnce("Summary");
-    getHttpCachePolyfill.mockResolvedValueOnce(undefined);
-    await apiSummarizeContext({
-      videoId: "auto",
-      title: "Title",
-      description: "Description",
-      transcript: "Transcript",
-      apiSetting: { apiType: "OpenAI", apiSlug: "summary" },
-    });
-    expect(handleSummarize).toHaveBeenLastCalledWith(
-      expect.objectContaining({
-        prompt: defaultContextSummaryPrompt,
-      })
-    );
-  });
-  test("video summary blank templates select the video default before hashing and execution", async () => {
-    handleSummarize.mockResolvedValueOnce("Summary");
-    getHttpCachePolyfill.mockResolvedValueOnce(undefined);
-    await apiSummarizeVideo({
-      videoId: "video-default",
-      transcript: "Transcript",
-      apiSetting: { apiType: "OpenAI", apiSlug: "summary" },
-      prompt: { systemPrompt: " ", userPrompt: null },
-    });
-    expect(handleSummarize.mock.calls.at(-1)[0].prompt).toMatchObject({
-      systemPrompt: DEFAULT_SUMMARY_PROMPT.systemPrompt,
-      userPrompt: DEFAULT_SUMMARY_PROMPT.userPrompt,
-    });
-  });
-  test("getVideoSummarySignature differentiates transcript, title, prompt, and language changes", async () => {
-    const baseParams = {
-      videoId: "vid_123",
-      title: "Video Title",
-      description: "Video Description",
-      transcript: "This is the transcript content",
-      apiSetting: { apiSlug: "openai_chat" },
-      prompt: {
-        slug: "summary_default",
-        systemPrompt: "System instruction {{to}}",
-        userPrompt: "Summarize: {{transcript}}",
-      },
-      to: "zh-CN",
-    };
-
-    const baseSig = await getVideoSummarySignature(baseParams);
-    const sameSig = await getVideoSummarySignature({ ...baseParams });
-    expect(sameSig).toBe(baseSig);
-
-    // 修改字幕内容（如流式字幕补全）
-    const changedTranscriptSig = await getVideoSummarySignature({
-      ...baseParams,
-      transcript: "This is the transcript content with more appended lines",
-    });
-    expect(changedTranscriptSig).not.toBe(baseSig);
-
-    // 修改标题
-    const changedTitleSig = await getVideoSummarySignature({
-      ...baseParams,
-      title: "Updated Title",
-    });
-    expect(changedTitleSig).not.toBe(baseSig);
-
-    // 修改简介
-    const changedDescSig = await getVideoSummarySignature({
-      ...baseParams,
-      description: "Updated Description",
-    });
-    expect(changedDescSig).not.toBe(baseSig);
-
-    // 修改同一 slug 下的 userPrompt 自定义模板
-    const changedUserPromptSig = await getVideoSummarySignature({
-      ...baseParams,
-      prompt: {
-        ...baseParams.prompt,
-        userPrompt: "Generate bullet points: {{transcript}}",
-      },
-    });
-    expect(changedUserPromptSig).not.toBe(baseSig);
-
-    // 修改同一 slug 下的 systemPrompt
-    const changedSysPromptSig = await getVideoSummarySignature({
-      ...baseParams,
-      prompt: {
-        ...baseParams.prompt,
-        systemPrompt: "You are an expert summarizer in {{to}}",
-      },
-    });
-    expect(changedSysPromptSig).not.toBe(baseSig);
-
-    // 切换目标语言
-    const changedLangSig = await getVideoSummarySignature({
-      ...baseParams,
-      to: "ja",
-    });
-    expect(changedLangSig).not.toBe(baseSig);
-  });
-
-  test("先生成、再修改输入 回归测试：修改字幕、提示词或语言后能够穿透旧缓存", async () => {
-    const cacheMap = new Map();
-    getHttpCachePolyfill.mockImplementation(async (key) => cacheMap.get(key));
-    putHttpCachePolyfill.mockImplementation(async (key, _meta, val) =>
-      cacheMap.set(key, val)
-    );
-
-    handleSummarize.mockImplementation(
-      async ({ transcript, to }) => `Summary for [${transcript}] in ${to}`
-    );
-
-    const baseParams = {
-      videoId: "vid_test",
-      title: "Test Title",
-      description: "Test Desc",
-      transcript: "Initial subtitles",
-      apiSetting: { apiSlug: "openai", apiType: "OpenAI" },
-      prompt: {
-        slug: "default_slug",
-        systemPrompt: "System",
-        userPrompt: "User: {{transcript}}",
-      },
-      to: "zh-CN",
-    };
-
-    // 1. 首次生成
-    const res1 = await apiSummarizeVideo(baseParams);
-    expect(res1).toBe("Summary for [Initial subtitles] in zh-CN");
-    expect(handleSummarize).toHaveBeenCalledTimes(1);
-
-    // 2. 相同输入再次打开总结，命中持久缓存
-    const res2 = await apiSummarizeVideo(baseParams);
-    expect(res2).toBe("Summary for [Initial subtitles] in zh-CN");
-    expect(handleSummarize).toHaveBeenCalledTimes(1);
-
-    // 3. 字幕补全更新后再次请求，缓存失效并重新生成
-    const res3 = await apiSummarizeVideo({
-      ...baseParams,
-      transcript: "Initial subtitles + completed subtitles",
-    });
-    expect(res3).toBe(
-      "Summary for [Initial subtitles + completed subtitles] in zh-CN"
-    );
-    expect(handleSummarize).toHaveBeenCalledTimes(2);
-
-    // 4. 修改同一 slug 的提示词模板后再次请求，缓存失效并重新生成
-    const res4 = await apiSummarizeVideo({
-      ...baseParams,
-      prompt: {
-        ...baseParams.prompt,
-        userPrompt: "Custom prompt: {{transcript}}",
-      },
-    });
-    expect(handleSummarize).toHaveBeenCalledTimes(3);
-
-    // 5. 切换目标语言后再次请求，缓存失效并重新生成
-    const res5 = await apiSummarizeVideo({
-      ...baseParams,
-      to: "en",
-    });
-    expect(res5).toBe("Summary for [Initial subtitles] in en");
-    expect(handleSummarize).toHaveBeenCalledTimes(4);
-
-    // 6. force: true 强制重新生成，即使用户输入未变也绕过缓存
-    const res6 = await apiSummarizeVideo({
-      ...baseParams,
-      force: true,
-    });
-    expect(res6).toBe("Summary for [Initial subtitles] in zh-CN");
-    expect(handleSummarize).toHaveBeenCalledTimes(5);
-  });
-});
-
 describe("terminology at translation boundaries", () => {
   const table = {
     id: "topic",
@@ -1654,30 +1252,4 @@ describe("terminology at translation boundaries", () => {
       expect(response.trText).toBe("行动 react API");
     }
   );
-  test("normal terms do not alter segmentation source or timestamps", async () => {
-    const events = [{ start: 1, end: 2, text: "act" }];
-    handleSubtitle.mockResolvedValue([
-      { start: 1, end: 2, text: "act", translation: "wrong" },
-    ]);
-    const result = await apiSubtitle({
-      videoId: "v",
-      chunkSign: "c",
-      events,
-      toLang: "zh-CN",
-      scene: { termsList: ["topic"] },
-      terminologyTables: [table],
-      apiSetting: getOpenAiApiSetting(""),
-    });
-    expect(handleSubtitle.mock.calls.at(-1)[0].events).toEqual(events);
-    expect(result).toEqual([
-      {
-        start: 1,
-        end: 2,
-        text: "act",
-        translation: "",
-        _isDraftTranslation: true,
-      },
-    ]);
-    expect(events).toEqual([{ start: 1, end: 2, text: "act" }]);
-  });
 });
