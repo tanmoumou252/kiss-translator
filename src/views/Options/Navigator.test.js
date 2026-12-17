@@ -226,27 +226,6 @@ test("groups concrete Chinese settings below their navigation category and links
   expect(onClose).toHaveBeenCalledTimes(1);
   expect(target.getAttribute("aria-current")).toBe("location");
 
-  search("字幕");
-  const subtitle = container.querySelector('a[href="/subtitle"]').parentElement;
-  const subtitleFields = [
-    ...subtitle.querySelectorAll(".kt-options-nav__setting"),
-  ];
-  expect(subtitleFields.map((field) => field.getAttribute("href"))).toEqual([
-    "/subtitle?setting=toggle_subtitle_translate",
-    "/subtitle?setting=settings_subtitle_auto_start",
-    "/subtitle?setting=show_subtitle_list",
-    "/subtitle?setting=subtitle_loading_notification",
-    "/subtitle?setting=remember_subtitle_position",
-  ]);
-  for (const field of subtitleFields)
-    expect(field.querySelector("mark").textContent).toBe("字幕");
-  const latex = container.querySelector('a[href="/?setting=parse_latex"]');
-  expect(latex.querySelector(".kt-options-nav__match-detail").textContent).toBe(
-    I18N.parse_latex_helper.zh
-  );
-  expect(latex.querySelector("mark").textContent).toBe("字幕");
-  expect(container.querySelector(".kt-options-nav__link mark")).toBeNull();
-
   search("深色");
   const appearance = container.querySelector(
     'a[href="/styles?setting=settings_appearance_mode"]'
@@ -263,7 +242,7 @@ test("groups concrete Chinese settings below their navigation category and links
     I18N.options_no_results.zh
   );
   search("  ");
-  expect(container.querySelectorAll(".kt-options-nav__link")).toHaveLength(14);
+  expect(container.querySelectorAll(".kt-options-nav__link")).toHaveLength(13);
   expect(
     container.querySelectorAll('.kt-options-nav__link[href="/image-translate"]')
   ).toHaveLength(0);
@@ -319,7 +298,7 @@ test("shows clear while text is present, including after blur, and clears its ta
   expect(container.querySelector(".kt-options-search__clear")).toBe(clear);
   act(() => clear.click());
   expect(input.value).toBe("");
-  expect(container.querySelectorAll(".kt-options-nav__link")).toHaveLength(14);
+  expect(container.querySelectorAll(".kt-options-nav__link")).toHaveLength(13);
   expect(
     container.querySelectorAll('.kt-options-nav__link[href="/image-translate"]')
   ).toHaveLength(0);
@@ -380,31 +359,31 @@ test.each(["input-first", "compositionend-first"])(
     view.change("缓存");
     const before = view.nav.innerHTML;
     view.composition("compositionstart");
-    for (const value of ["z", "zi", "zi'mu"]) {
+    for (const value of ["c", "ch", "chao"]) {
       view.change(value, true);
       expect(view.input.value).toBe(value);
       expect(view.nav.innerHTML).toBe(before);
     }
     let beforeCommit = before;
     if (order === "input-first") {
-      view.change("字幕");
+      view.change("超时");
       beforeCommit = view.nav.innerHTML;
       view.composition("compositionend");
     } else {
       Object.getOwnPropertyDescriptor(
         HTMLInputElement.prototype,
         "value"
-      ).set.call(view.input, "字幕");
+      ).set.call(view.input, "超时");
       view.composition("compositionend");
-      view.change("字幕");
+      view.change("超时");
     }
     expect(beforeCommit).toBe(before);
-    expect(view.input.value).toBe("字幕");
+    expect(view.input.value).toBe("超时");
     expect(view.nav.innerHTML).not.toBe(before);
     expect(
-      view.container.querySelectorAll('a[href^="/subtitle?setting="]')
-    ).toHaveLength(5);
-    expect(view.nav.querySelector("mark").textContent).toBe("字幕");
+      view.container.querySelectorAll(".kt-options-nav__setting").length
+    ).toBeGreaterThan(0);
+    expect(view.nav.querySelector("mark").textContent).toBe("超时");
     view.unmount();
   }
 );
@@ -433,17 +412,17 @@ test("reuses filtering and highlighting until the IME query commits", () => {
     filter.mockClear();
     highlight.mockClear();
     view.composition("compositionstart");
-    for (const value of ["z", "zi", "zi'mu"]) {
+    for (const value of ["c", "ch", "chao"]) {
       view.change(value, true);
       expect(view.input.value).toBe(value);
     }
     expect(filter).not.toHaveBeenCalled();
     expect(highlight).not.toHaveBeenCalled();
-    view.change("字幕");
+    view.change("超时");
     view.composition("compositionend");
-    expect(filter).toHaveBeenCalledWith(expect.any(Array), "字幕", "zh");
+    expect(filter).toHaveBeenCalledWith(expect.any(Array), "超时", "zh");
     expect(highlight).toHaveBeenCalled();
-    expect(view.nav.querySelector("mark").textContent).toBe("字幕");
+    expect(view.nav.querySelector("mark").textContent).toBe("超时");
   } finally {
     view.unmount();
     filter.mockRestore();
@@ -477,15 +456,15 @@ test("refreshes cached results and highlights when the UI language changes", () 
 
 test("cancels IME pre-edit and clears both the draft and committed search", () => {
   const view = renderSearchNavigator();
-  view.change("字幕");
+  view.change("超时");
   const before = view.nav.innerHTML;
   view.composition("compositionstart");
-  view.change("字幕y", true);
-  view.change("字幕", true);
+  view.change("超时y", true);
+  view.change("超时", true);
   view.composition("compositionend");
   expect(view.nav.innerHTML).toBe(before);
   view.composition("compositionstart");
-  view.change("字幕y", true);
+  view.change("超时y", true);
   act(() => view.container.querySelector(".kt-options-search__clear").click());
   expect(view.input.value).toBe("");
   expect(

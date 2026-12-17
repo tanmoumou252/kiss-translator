@@ -260,13 +260,7 @@ describe("useApiList", () => {
           apiType: OPT_TRANS_OPENAI,
           isDisabled: false,
           sortOrder: 0,
-          enabledCapabilities: [
-            "translate",
-            "summarize",
-            "dictionary",
-            "segmentSubtitle",
-            "chat",
-          ],
+          enabledCapabilities: ["translate", "summarize", "dictionary", "chat"],
           provider: expect.objectContaining({
             apiVersion: 1,
             implementation: { kind: "native", entry: OPT_TRANS_OPENAI },

@@ -13,7 +13,6 @@ import {
   SearchRoundedIcon,
   SegmentRoundedIcon,
   SelectAllRoundedIcon,
-  SubtitlesRoundedIcon,
   TroubleshootRoundedIcon,
   TuneRoundedIcon,
 } from "../../components/icons";
@@ -103,12 +102,6 @@ export default function Navigator({ open, isMobile = false, onClose }) {
               SegmentRoundedIcon,
             ],
             ["input", i18n("input_translate"), "/input", KeyboardRoundedIcon],
-            [
-              "subtitle",
-              i18n("subtitle_translate"),
-              "/subtitle",
-              SubtitlesRoundedIcon,
-            ],
           ],
         },
         {
@@ -290,12 +283,7 @@ export default function Navigator({ open, isMobile = false, onClose }) {
       aria-labelledby={isMobile ? "kt-options-navigation-title" : undefined}
       tabIndex={isMobile ? -1 : undefined}
     >
-      <a
-        className="kt-options-brand"
-        href={process.env.REACT_APP_SITEURL}
-        target="_blank"
-        rel="noreferrer"
-      >
+      <div className="kt-options-brand">
         <Logo size={30} />
         <span>
           <span
@@ -308,7 +296,7 @@ export default function Navigator({ open, isMobile = false, onClose }) {
             v{process.env.REACT_APP_VERSION}
           </span>
         </span>
-      </a>
+      </div>
       <div className="kt-options-search">
         <SearchRoundedIcon />
         <input

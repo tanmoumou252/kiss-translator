@@ -21,7 +21,6 @@ const {
   SETTINGS_VERSION_V4,
   CURRENT_SETTINGS_VERSION,
   DEFAULT_VLM_PROMPT_SLUG,
-  DEFAULT_SUBTITLE_SETTING,
   DEFAULT_API_LIST,
   OPT_TRANS_BUILTINAI,
   OPT_TRANS_DEEPSEEK,
@@ -723,31 +722,13 @@ describe("settings storage migration", () => {
         version: SETTINGS_VERSION_V3,
         inputRule: { apiSlug: OPT_TRANS_TENCENT },
         tranboxSetting: { apiSlugs: [OPT_TRANS_TENCENT] },
-        subtitleSetting: { apiSlug: OPT_TRANS_TENCENT },
       })
     );
 
     await expect(getSettingWithDefault()).resolves.toMatchObject({
       inputRule: { apiSlug: OPT_TRANS_TENCENT },
       tranboxSetting: { apiSlugs: [OPT_TRANS_TENCENT] },
-      subtitleSetting: { apiSlug: OPT_TRANS_TENCENT },
     });
-  });
-
-  test("keeps an explicitly stored subtitle chunk length", async () => {
-    // 新默认值只影响新配置；已有用户明确保存的 2000 不应被默认设置覆盖。
-    expect(DEFAULT_SUBTITLE_SETTING.chunkLength).toBe(1000);
-    window.localStorage.setItem(
-      STOKEY_SETTING,
-      JSON.stringify({
-        version: SETTINGS_VERSION_V2,
-        subtitleSetting: { chunkLength: 2000 },
-      })
-    );
-
-    const setting = await getSettingWithDefault();
-
-    expect(setting.subtitleSetting.chunkLength).toBe(2000);
   });
 
   test("normalizes legacy default thinking effort only in the loaded setting", async () => {

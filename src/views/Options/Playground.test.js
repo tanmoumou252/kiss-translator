@@ -27,7 +27,6 @@ jest.mock("../../hooks/Setting", () => ({
         },
       ],
       prompts: [],
-      subtitleSetting: {},
       tranboxSetting: {},
     },
   }),
@@ -46,12 +45,6 @@ jest.mock("../Selection/TranForm", () => {
   };
 });
 
-jest.mock("./SubtitleSegmentationPlayground", () => {
-  const React = require("react");
-  return () =>
-    React.createElement("div", { "data-testid": "segmentation-tab" });
-});
-
 jest.mock("./TerminologyPlayground", () => {
   const React = require("react");
   return (props) => {
@@ -60,35 +53,7 @@ jest.mock("./TerminologyPlayground", () => {
   };
 });
 
-test("reopens the segmentation tab on repeated search navigation", async () => {
-  const container = document.createElement("div");
-  const root = createRoot(container);
-  const render = (navigationKey) =>
-    root.render(
-      <SettingsSearchContext.Provider
-        value={{ target: "subtitle_segmentation", navigationKey }}
-      >
-        <Playground />
-      </SettingsSearchContext.Provider>
-    );
-  act(() => render("first"));
-  expect(
-    container.querySelector('[data-testid="segmentation-tab"]')
-  ).not.toBeNull();
-  act(() => container.querySelector("#kt-playground-translation-tab").click());
-  expect(
-    container.querySelector('[data-testid="translation-tab"]')
-  ).not.toBeNull();
-
-  act(() => render("second"));
-
-  expect(
-    container.querySelector('[data-testid="segmentation-tab"]')
-  ).not.toBeNull();
-  act(() => root.unmount());
-});
-
-test("moves the existing translator into the text tab and exposes segmentation testing", async () => {
+test("moves the existing translator into the text tab", async () => {
   const container = document.createElement("div");
   document.body.appendChild(container);
   const root = createRoot(container);
@@ -103,9 +68,6 @@ test("moves the existing translator into the text tab and exposes segmentation t
   ).not.toBeNull();
   expect(container.textContent).toContain("翻译配置");
   expect(container.textContent).toContain("合并单个换行");
-  const segmentationTab = [...container.querySelectorAll('[role="tab"]')].find(
-    (tab) => tab.textContent === "字幕断句"
-  );
   const translationTab = container.querySelector(
     "#kt-playground-translation-tab"
   );
@@ -120,19 +82,6 @@ test("moves the existing translator into the text tab and exposes segmentation t
       .querySelector("#kt-playground-translation-panel")
       .getAttribute("aria-labelledby")
   ).toBe(translationTab.id);
-  await act(async () => {
-    segmentationTab.dispatchEvent(new MouseEvent("click", { bubbles: true }));
-  });
-
-  expect(container.querySelector('[data-testid="translation-tab"]')).toBeNull();
-  expect(
-    container.querySelector('[data-testid="segmentation-tab"]')
-  ).not.toBeNull();
-  expect(
-    container
-      .querySelector("#kt-playground-segmentation-panel")
-      .getAttribute("aria-labelledby")
-  ).toBe(segmentationTab.id);
   act(() => root.unmount());
 });
 
@@ -357,9 +306,9 @@ test("never leaks the terminology resize handle into other playground tabs", asy
   act(() => root.render(<Playground />));
 
   // 遍历全部页签：无论切换到哪里，术语库的自定义缩放手柄都不得出现在
-  // 翻译、字幕断句等页面（其他 multiline 输入框保持原样，不共享该控件）。
+  // 翻译等其他页面（其他 multiline 输入框保持原样，不共享该控件）。
   const tabs = [...container.querySelectorAll('[role="tab"]')];
-  expect(tabs.length).toBeGreaterThanOrEqual(3);
+  expect(tabs.length).toBeGreaterThanOrEqual(2);
   for (const tab of tabs) {
     await act(async () => {
       tab.dispatchEvent(new MouseEvent("click", { bubbles: true }));
@@ -896,11 +845,6 @@ test("text translation terminology is isolated, survives tab switches, and reset
   expect(container.querySelector('input[type="checkbox"]')).not.toBeNull();
   expect(container.textContent).toContain(
     "选择本次测试使用的服务、语言和辅助工具"
-  );
-  act(() =>
-    container
-      .querySelector('[aria-controls="kt-playground-segmentation-panel"]')
-      .click()
   );
   act(() => container.querySelector("#kt-playground-translation-tab").click());
   expect(latest().scene).toBe(scene);

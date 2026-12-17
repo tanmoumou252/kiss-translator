@@ -44,10 +44,7 @@ import {
 import { logger } from "./log";
 import { getPopupDocumentIdentity } from "./popupDocument";
 import { isSameStorageValue } from "./storageEquality";
-import {
-  MSG_GET_FRAME_ID,
-  MSG_VALIDATE_DOCUMENT,
-} from "../config/msg";
+import { MSG_GET_FRAME_ID, MSG_VALIDATE_DOCUMENT } from "../config/msg";
 
 /**
  * 前台翻译业务的总生命周期管理器。

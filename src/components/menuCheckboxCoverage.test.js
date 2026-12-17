@@ -16,10 +16,7 @@ const SKIP_DIRS = new Set([
 const REL = (...parts) => path.join(...parts);
 
 // 扫描覆盖的多选面清单（仅登记已接入分发器字形的面）：
-const PRIMITIVES = [
-  REL("subtitle", "Menus.js"),
-  REL("views", "Options", "SettingsCard.js"),
-];
+const PRIMITIVES = [REL("views", "Options", "SettingsCard.js")];
 const DIRECT_SITES = [
   REL("views", "Selection", "TranForm.js"),
   REL("views", "Popup", "PopupTextPanel.js"),
@@ -48,10 +45,7 @@ const MUI_SELECT_SITES = [
 ];
 // 非 MUI Select 的自绘多选面（手写 role/aria-checked 或 showCheckbox 约定），
 // 反向守卫：不得误加 renderValue。
-const NON_MUI_SITES = [
-  REL("subtitle", "Menus.js"),
-  REL("views", "Popup", "PopupTextPanel.js"),
-];
+const NON_MUI_SITES = [REL("views", "Popup", "PopupTextPanel.js")];
 
 const walk = (dir) =>
   readdirSync(dir).flatMap((entry) => {

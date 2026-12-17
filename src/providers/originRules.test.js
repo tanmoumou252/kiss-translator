@@ -1,7 +1,4 @@
-import {
-  buildOriginRules,
-  createOriginRuleManager,
-} from "./originRules";
+import { buildOriginRules, createOriginRuleManager } from "./originRules";
 import { validatePermissions } from "./instances";
 
 // 外部插件 Origin 重写（collectPluginOriginEntries/ensure）用例已随插件体系
@@ -85,9 +82,9 @@ test("duplicate valid declarations are accepted and deduplicated", () => {
   expect(() =>
     validatePermissions({ network: [A], originRewrite: [A, A] }, [])
   ).not.toThrow();
-  expect(domains(buildOriginRules({ orilist: `${A},${A}` }, "extension-id"))).toEqual(
-    [A]
-  );
+  expect(
+    domains(buildOriginRules({ orilist: `${A},${A}` }, "extension-id"))
+  ).toEqual([A]);
 });
 
 test("removing a user origin removes only its own rules on refresh", async () => {

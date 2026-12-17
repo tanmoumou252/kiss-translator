@@ -14,7 +14,7 @@
 
 ## 维护原则
 
-- **自然语义**：在首段前两句自然融入该语言核心搜索词（双语对照翻译、网页翻译、YouTube 双语字幕、PDF/EPUB/图片翻译、AI 翻译、本地离线 AI、开源免费），不单独附带标签云或关键词列表。
+- **自然语义**：在首段前两句自然融入该语言核心搜索词（双语对照翻译、网页翻译、划词查词、AI 翻译、开源免费），不单独附带标签云或关键词列表。
 - **零 Markdown 约束**：`.txt` 文件严禁包含 `#`、`**`、`[text](url)`、`` ` ``、` ``` ` 等 Markdown 标记。
 - **与代码保持一致**：新增核心能力或调整默认快捷键时，同步更新对应 `.txt`、下表简短描述以及 `public/_locales/*/messages.json` 中的 `app_description`。
 
@@ -22,14 +22,14 @@
 
 | 语言代码 | 语言       | 详细描述（纯文本）     | 简短描述（Short Description，≤ 132 字符）                                                                                 |
 | :------- | :--------- | :--------------------- | :------------------------------------------------------------------------------------------------------------------------ |
-| `zh_CN`  | 简体中文   | [zh_CN.txt](zh_CN.txt) | 开源双语对照翻译扩展，支持网页、YouTube双语字幕、划词、图片截图、PDF/EPUB文档及本地离线AI翻译。                           |
-| `zh_TW`  | 繁體中文   | [zh_TW.txt](zh_TW.txt) | 開源雙語對照翻譯擴充功能，支援網頁、YouTube雙語字幕、劃詞、圖片截圖、PDF/EPUB文件及本機離線AI翻譯。                       |
-| `en`     | English    | [en.txt](en.txt)       | Open-source bilingual translator for webpages, YouTube subtitles, PDF/EPUB, screenshots, and offline Local AI.            |
-| `ja`     | 日本語     | [ja.txt](ja.txt)       | ウェブ対訳、YouTube対訳字幕、選択辞書、画像・スクショ、PDF/EPUB、ローカルAI対応のオープンソース翻訳拡張。                 |
-| `ko`     | 한국어     | [ko.txt](ko.txt)       | 웹페이지, YouTube 이중 자막, 선택 단어, 이미지·스크린샷, PDF/EPUB, 로컬 AI를 지원하는 오픈소스 번역 확장.                 |
-| `de`     | Deutsch    | [de.txt](de.txt)       | Open-Source-Übersetzer für Webseiten, YouTube-Untertitel, PDF/EPUB, Screenshots und lokale Offline-KI.                    |
-| `es`     | Español    | [es.txt](es.txt)       | Traductor bilingüe open source para webs, subtítulos de YouTube, PDF/EPUB, capturas e IA local sin conexión.              |
-| `fr`     | Français   | [fr.txt](fr.txt)       | Traducteur bilingue open source pour pages web, sous-titres YouTube, PDF/EPUB, captures et IA locale hors ligne.          |
-| `ru`     | Русский    | [ru.txt](ru.txt)       | Открытый двуязычный переводчик веб-страниц, субтитров YouTube, PDF/EPUB, скриншотов и локального ИИ.                      |
-| `tr`     | Türkçe     | [tr.txt](tr.txt)       | Web sayfaları, YouTube altyazıları, PDF/EPUB, ekran görüntüsü ve çevrimdışı yerel yapay zeka için açık kaynaklı çevirmen. |
-| `vi`     | Tiếng Việt | [vi.txt](vi.txt)       | Tiện ích dịch song ngữ mã nguồn mở cho web, phụ đề YouTube, PDF/EPUB, ảnh chụp màn hình và AI cục bộ ngoại tuyến.         |
+| `zh_CN`  | 简体中文   | [zh_CN.txt](zh_CN.txt) | 开源双语对照翻译扩展，支持网页双语翻译、划词查词、输入框翻译、海量内置服务与多端同步。 |
+| `zh_TW`  | 繁體中文   | [zh_TW.txt](zh_TW.txt) | 開源雙語對照翻譯擴充功能，支援網頁雙語翻譯、劃詞查詞、輸入框翻譯、豐富內建服務與多裝置同步。 |
+| `en`     | English    | [en.txt](en.txt)       | Open-source bilingual translator for webpages, selections, and input fields with built-in AI services and sync. |
+| `ja`     | 日本語     | [ja.txt](ja.txt)       | ウェブ対訳、選択辞書、入力欄翻訳と多彩な内蔵AIサービスに対応したオープンソース翻訳拡張。 |
+| `ko`     | 한국어     | [ko.txt](ko.txt)       | 웹페이지 대조 번역, 선택 조회, 입력창 번역과 다양한 내장 AI 서비스를 지원하는 오픈소스 번역 확장. |
+| `de`     | Deutsch    | [de.txt](de.txt)       | Open-Source-Übersetzer für Webseiten, Textauswahl und Eingabefelder mit integrierten KI-Diensten und Sync. |
+| `es`     | Español    | [es.txt](es.txt)       | Traductor bilingüe open source para webs, selecciones y campos de entrada con servicios de IA integrados y sincronización. |
+| `fr`     | Français   | [fr.txt](fr.txt)       | Traducteur bilingue open source pour pages, sélections et champs de saisie avec services IA intégrés et synchronisation. |
+| `ru`     | Русский    | [ru.txt](ru.txt)       | Открытый двуязычный переводчик веб-страниц, выделения и полей ввода со встроенными ИИ-сервисами и синхронизацией. |
+| `tr`     | Türkçe     | [tr.txt](tr.txt)       | Web sayfaları, seçimler ve giriş alanları için yerleşik yapay zeka servisleri ve senkronizasyon sunan açık kaynaklı çevirmen. |
+| `vi`     | Tiếng Việt | [vi.txt](vi.txt)       | Tiện ích dịch song ngữ mã nguồn mở cho trang web, vùng chọn và ô nhập với dịch vụ AI tích hợp và đồng bộ hóa. |

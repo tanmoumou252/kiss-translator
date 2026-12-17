@@ -4,7 +4,6 @@
  */
 
 // --- 浏览器扩展快捷键 / 菜单命令类型 ---
-export const MSG_YOUTUBE_CAPTION_CACHE = "youtubeCaptionCache";
 export const CMD_TOGGLE_TRANSLATE = "toggleTranslate"; // 切换网页双语翻译
 export const CMD_TOGGLE_TRANSLATE_ONLY = "toggleTranslateOnly"; // 切换网页仅显示译文（单语翻译模式）
 export const CMD_TOGGLE_STYLE = "toggleStyle"; // 切换译文样式效果
@@ -43,8 +42,6 @@ export const MSG_INJECT_CSS = "inject_css"; // 在主文档或 Shadow Root 中�
 export const MSG_UPDATE_CSP = "update_csp"; // 请求后台脚本动态更新内容安全策略(CSP)及请求头 Origin
 export const MSG_BUILTINAI_DETECT = "builtinai_detect"; // 调用内置 AI 执行语言检测
 export const MSG_BUILTINAI_TRANSLATE = "builtinai_translte"; // 调用内置 AI 执行文本翻译
-export const MSG_BUILTINAI_SUMMARIZE = "builtinai_summarize"; // 调用内置 AI 执行文本总结
-export const MSG_BUILTINAI_PROGRESS = "builtinai_progress"; // Chrome 内置模型下载进度通知
 export const MSG_SET_LOGLEVEL = "set_loglevel"; // 设置当前会话的日志等级
 export const MSG_CLEAR_CACHES = "clear_caches"; // 请求后台脚本清理本地翻译 HTTP 缓存
 export const MSG_OPEN_SEPARATE_WINDOW = "open_separate_window"; // 请求后台脚本开启独立窗口
@@ -60,13 +57,6 @@ export const MSG_SHA256 = "sha256"; // 请求后台脚本代算 SHA-256 签名
 export const EVENT_KISS_INNER = "kiss_translator_inner"; // 插件沙箱/内容脚本内部事件
 export const EVENT_KISS_TRANSLATOR = "kiss_translator"; // 暴露给网页环境的外部交互事件
 export const EVENT_FAVORITE_WORD_CHANGE = "kiss_favorite_word_change"; // 当前页面收藏词状态变化
-
-// --- 视频与字幕翻译特定消息类型 ---
-export const MSG_XHR_DATA_YOUTUBE = "KISS_XHR_DATA_YOUTUBE"; // 传递 YouTube 拦截到的字幕 XHR 数据
-
-// --- 字幕菜单控制状态类型 ---
-export const MSG_MENUS_PROGRESSED = "progressed"; // 进度事件
-export const MSG_MENUS_UPDATEFORM = "updateFormData"; // 更新表单参数数据
 
 export const MSG_TOUCH_TRANSLATE_MODE_SET = "touch_translate_mode_set";
 export const MSG_TOUCH_TRANSLATE_STATE = "touch_translate_state";

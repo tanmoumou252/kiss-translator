@@ -1,7 +1,4 @@
-import {
-  OPT_TRANS_BUILTINAI,
-  OPT_TRANS_SYSTEM_TTS,
-} from "./apiConstants";
+import { OPT_TRANS_BUILTINAI, OPT_TRANS_SYSTEM_TTS } from "./apiConstants";
 import {
   PROVIDER_CAPABILITIES,
   supportsProviderCapability,

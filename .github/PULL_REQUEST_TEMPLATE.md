@@ -11,8 +11,7 @@
 - [ ] Chrome / Edge Extension
 - [ ] Firefox / Thunderbird Extension
 - [ ] Userscript (Desktop / iOS Safari)
-- [ ] Web / Options / File Translation
-- [ ] Local AI
+- [ ] Web / Options / Homepage
 - [ ] Docs / CI / Build
 
 ## Verification / 验证说明

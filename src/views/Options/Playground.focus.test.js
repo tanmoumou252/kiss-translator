@@ -23,7 +23,6 @@ jest.mock("../../libs/storage", () => ({
 // Keep the settings, form and result chain real; auxiliary tools are unrelated.
 jest.mock("./TerminologySelect", () => ({ TerminologyFields: () => null }));
 jest.mock("./TerminologyPlayground", () => () => null);
-jest.mock("./SubtitleSegmentationPlayground", () => () => null);
 jest.mock(
   "../../components/TranslationPanel/DictionaryPanels",
   () => () => null

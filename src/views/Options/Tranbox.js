@@ -90,7 +90,7 @@ export default function Tranbox() {
       supportsApiCapability(api, "suggest")
   );
   const { prompts } = usePromptList();
-  // 仅展示词典分类提示词，避免误选翻译或字幕断句提示词。
+  // 仅展示词典分类提示词，避免误选翻译等其他类提示词。
   const dictionaryPromptOptions = useMemo(
     () => getDictionaryPromptOptions(prompts),
     [prompts]

@@ -950,4 +950,3 @@ describe("Settings popup default view", () => {
     act(() => root.unmount());
   });
 });
-

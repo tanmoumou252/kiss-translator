@@ -7,7 +7,6 @@ import { supportsServiceFeature } from "../../providers/features";
 import {
   PROMPT_CATEGORY_BATCH_SYSTEM,
   PROMPT_CATEGORY_USER,
-  PROMPT_CATEGORY_SUBTITLE,
   PROMPT_CATEGORY_VLM,
   getVlmPromptOptions,
   resolveVlmPromptSlug,
@@ -16,7 +15,7 @@ import {
 import { SettingsSelect } from "./SettingsCard";
 
 // 由 views/FileTranslate/ 迁移而来的共享选择控件（步骤 2）：
-// 划词/字幕/Tranbox 等保留页面经 views/Options/ 包装器消费。
+// 划词/Tranbox 等保留页面经 views/Options/ 包装器消费。
 export function ServiceSelectControl({
   i18n,
   scene,
@@ -143,9 +142,6 @@ export function ScenePromptSelectControl({
     const name = getPromptDisplayName(prompt, i18n);
     if (prompt.category === PROMPT_CATEGORY_BATCH_SYSTEM) {
       return `[聚合] ${name}`;
-    }
-    if (prompt.category === PROMPT_CATEGORY_SUBTITLE) {
-      return `[字幕] ${name}`;
     }
     return name;
   };

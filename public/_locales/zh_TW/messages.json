@@ -3,7 +3,7 @@
     "message": "簡約翻譯"
   },
   "app_description": {
-    "message": "開源雙語對照翻譯擴充功能，支援網頁、YouTube雙語字幕、劃詞、圖片截圖、PDF/EPUB文件及本機離線AI翻譯。"
+    "message": "開源雙語對照翻譯擴充功能，支援網頁雙語翻譯、劃詞查詞、輸入框翻譯、豐富內建服務與多裝置同步。"
   },
   "translate_selection": {
     "message": "翻譯 \"%s\""

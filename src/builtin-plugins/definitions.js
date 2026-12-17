@@ -2,13 +2,7 @@ import { builtinSettingFields } from "./fields";
 
 // Explicit compiled contracts, independent of legacy vendor classification sets.
 // Reusing a text list here does not create a public capability hierarchy.
-const textCapabilities = [
-  "translate",
-  "summarize",
-  "dictionary",
-  "segmentSubtitle",
-  "chat",
-];
+const textCapabilities = ["translate", "summarize", "dictionary", "chat"];
 const contracts = {
   BuiltinAI: {
     names: ["translate", "summarize", "detectLanguage"],
@@ -209,7 +203,7 @@ const contracts = {
     usesMessages: true,
   },
   Custom: {
-    names: ["translate", "summarize", "dictionary", "segmentSubtitle"],
+    names: ["translate", "summarize", "dictionary"],
     batch: true,
     stream: false,
     usesMessages: true,
@@ -233,14 +227,12 @@ export const builtinServiceDefinitions = Object.fromEntries(
       settings: JSON.parse(JSON.stringify(builtinSettingFields)),
       usesMessages: contract.usesMessages,
       supportsContext: contract.usesMessages,
-      supportsSubtitleCallbackStream: contract.stream,
       capabilities: Object.fromEntries(
         contract.names.map((name) => {
           const descriptor = { handler: name, outputModes: ["complete"] };
           if (name === "translate")
             descriptor.batch = { supported: contract.batch };
           // Only these native handlers emit the standard streaming event contract.
-          // Subtitle callback streaming remains a legacy scene side channel.
           if (contract.stream && ["translate", "dictionary"].includes(name))
             descriptor.outputModes.push("stream");
           if (name === "parseImage") {

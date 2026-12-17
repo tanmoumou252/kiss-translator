@@ -33,9 +33,7 @@ describe("migrateRemovedFeatureSettings (C1)", () => {
   test("filters removed instances and resets scene references", () => {
     const migrated = migrateRemovedFeatureSettings(buildLegacySetting());
     // ① LocalAI/Plugin 实例被滤除，保留服务逐字不动。
-    expect(migrated.transApis).toEqual([
-      { apiSlug: "m1", apiType: "OpenAI" },
-    ]);
+    expect(migrated.transApis).toEqual([{ apiSlug: "m1", apiType: "OpenAI" }]);
     // ② 指向被滤实例的场景引用重置。
     expect(migrated.subtitleSetting.asrApiSlug).toBe("-");
     expect(migrated.tranboxSetting.ttsApiSlug).toBe("");
@@ -54,10 +52,7 @@ describe("migrateRemovedFeatureSettings (C1)", () => {
 
   test("does not delete instances with missing or non-string apiType", () => {
     const setting = {
-      transApis: [
-        { apiSlug: "custom1" },
-        { apiSlug: 42, apiType: 7 },
-      ],
+      transApis: [{ apiSlug: "custom1" }, { apiSlug: 42, apiType: 7 }],
     };
     const migrated = migrateRemovedFeatureSettings(setting);
     expect(migrated.transApis).toEqual(setting.transApis);

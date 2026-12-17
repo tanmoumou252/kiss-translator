@@ -21,12 +21,8 @@ jest.mock("../libs/stream", () => ({
 }));
 
 import { fetchData } from "../libs/fetch";
-import { genTransReq, handleNativeSummarize, handleNativeDict } from "./trans";
-import { sendBgMsg } from "../libs/msg";
-import {
-  DEFAULT_API_LIST,
-  OPT_TRANS_OPENAI,
-} from "../config";
+import { genTransReq, handleNativeDict } from "./trans";
+import { DEFAULT_API_LIST, OPT_TRANS_OPENAI } from "../config";
 import { buildMessages } from "../providers/sdk/translation";
 import { buildTextTaskMessages } from "../providers/sdk/textTasks";
 const api = {
@@ -119,41 +115,6 @@ test("native empty templates use a complete default pair", async () => {
     await request({ nobatchPrompt: "", nobatchUserPrompt: "" })
   );
 });
-test.each([undefined, null, {}, { systemPrompt: "", userPrompt: "" }])(
-  "empty summary uses the video summary default (%#)",
-  async (prompt) => {
-    fetchData.mockResolvedValueOnce({
-      choices: [{ message: { content: "Summary" } }],
-    });
-    await handleNativeSummarize({
-      title: "Video",
-      transcript: "Transcript",
-      apiSetting: api,
-      prompt,
-    });
-    const messages = JSON.parse(fetchData.mock.calls[0][1].body).messages;
-    expect(messages[0].content).toContain("Output Markdown with two sections");
-    expect(messages[1].content).toContain("Transcript");
-  }
-);
-test("network summary preserves literal template tokens in transcript", async () => {
-  fetchData.mockResolvedValueOnce({
-    choices: [{ message: { content: "Summary" } }],
-  });
-  const transcript =
-    "literal {{tone}} {{glossary}} {{title}} {{to}} {{text}} $$ $&";
-  await handleNativeSummarize({
-    title: "Video",
-    transcript,
-    apiSetting: api,
-    prompt: { userPrompt: "{{transcript}}" },
-  });
-  const messages = JSON.parse(fetchData.mock.calls[0][1].body).messages;
-  expect(messages.find((m) => m.role === "user").content).toBe(transcript);
-  expect(messages.some((m) => m.role === "system" && m.content.trim())).toBe(
-    false
-  );
-});
 test("dictionary accepts a user-only template", async () => {
   fetchData.mockResolvedValueOnce({
     choices: [{ message: { content: "Definition" } }],
@@ -228,26 +189,6 @@ test("native systems and users each expand explicit segments exactly once", asyn
   ]);
 });
 
-test.each([OPT_TRANS_OPENAI])(
-  "%s summary messages preserve the same literal transcript",
-  async (apiType) => {
-    const transcript =
-      "literal {{tone}} {{glossary}} {{title}} {{to}} {{text}} $$ $&";
-    fetchData.mockResolvedValueOnce({
-      choices: [{ message: { content: "Summary" } }],
-    });
-    sendBgMsg.mockResolvedValueOnce({ text: "Summary" });
-    await handleNativeSummarize({
-      title: "Video",
-      transcript,
-      apiSetting: { ...api, apiType },
-      prompt: { systemPrompt: "Summarize", userPrompt: "{{transcript}}" },
-    });
-    const messages = JSON.parse(fetchData.mock.calls[0][1].body).messages;
-    expect(messages.map((m) => m.content)).toEqual(["Summarize", transcript]);
-  }
-);
-
 test("OpenAI system-only templates omit empty user messages", async () => {
   expect(
     await request({ nobatchPrompt: "System only", nobatchUserPrompt: "" })
@@ -268,46 +209,6 @@ test.each(["Claude", "Gemini"])(
       })
     ).rejects.toMatchObject({ code: "INVALID_INPUT" });
     expect(fetchData).not.toHaveBeenCalled();
-  }
-);
-
-test.each([OPT_TRANS_OPENAI])(
-  "%s summary capability preparation reaches the native request",
-  async (apiType) => {
-    const { resolveApiPromptSettings } = require("../config/prompt");
-    const {
-      applyTestPrompt,
-      createTestInput,
-    } = require("../providers/testInput");
-    const { createNativeRegistry } = require("../builtin-plugins/runtime");
-    const resolved = resolveApiPromptSettings({
-      ...api,
-      apiSlug: "summary-test",
-      apiType,
-      modelRef: "qwen2.5-0.5b",
-      isDisabled: false,
-    });
-    fetchData.mockResolvedValueOnce({
-      choices: [{ message: { content: "Summary" } }],
-    });
-    sendBgMsg.mockResolvedValueOnce({ text: "Summary" });
-    const input = applyTestPrompt(
-      "summarize",
-      createTestInput("summarize", "Transcript"),
-      resolved
-    );
-    await expect(
-      createNativeRegistry(() => resolved).invoke(
-        resolved.apiSlug,
-        "summarize",
-        input,
-        { streaming: "disabled" }
-      ).result
-    ).resolves.toMatchObject({ text: "Summary" });
-    const messages = JSON.parse(fetchData.mock.calls[0][1].body).messages;
-    expect(messages.find((m) => m.role === "user").content).toContain(
-      "Transcript"
-    );
   }
 );
 
@@ -465,29 +366,12 @@ test("dictionary renderers keep an absent glossary empty", async () => {
   ).toEqual(sdk);
 });
 
-test("native and SDK summaries remove empty placeholder lines without rescanning input", async () => {
+test("SDK summaries remove empty placeholder lines without rescanning input", () => {
   const transcript = "literal {{title}} $$ $&";
-  const prompt = {
-    systemPrompt: "Summary",
+  const messages = buildTextTaskMessages("summarize", {
+    text: transcript,
+    instructions: "Summary",
     userPrompt: "{{title}}\n{{description}}\n{{transcript}}",
-  };
-  fetchData.mockResolvedValueOnce({
-    choices: [{ message: { content: "Summary" } }],
   });
-  await handleNativeSummarize({
-    title: "",
-    description: "",
-    transcript,
-    apiSetting: api,
-    prompt,
-  });
-  const messages = JSON.parse(fetchData.mock.calls[0][1].body).messages;
-  expect(messages).toEqual(
-    buildTextTaskMessages("summarize", {
-      text: transcript,
-      instructions: prompt.systemPrompt,
-      userPrompt: prompt.userPrompt,
-    })
-  );
   expect(messages[1].content).toBe(transcript);
 });

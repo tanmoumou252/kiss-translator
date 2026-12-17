@@ -3,7 +3,7 @@
     "message": "KISS Translator"
   },
   "app_description": {
-    "message": "Web sayfaları, YouTube altyazıları, PDF/EPUB, ekran görüntüsü ve çevrimdışı yerel yapay zeka için açık kaynaklı çevirmen."
+    "message": "Web sayfaları, seçimler ve giriş alanları için yerleşik yapay zeka servisleri ve senkronizasyon sunan açık kaynaklı çevirmen."
   },
   "translate_selection": {
     "message": "\"%s\" ifadesini çevir"

@@ -12,7 +12,6 @@ import { trySyncAllSubRules } from "./libs/subRules";
 import { isInBlacklist } from "./libs/blacklist";
 import { isFabHiddenOnPage } from "./libs/fabVisibility";
 import { createBlacklistStartupRecovery } from "./libs/blacklistStartup";
-import { runSubtitle } from "./subtitle/subtitle";
 import { logger } from "./libs/log";
 import { injectInlineJs } from "./libs/injector";
 import TranslatorManager from "./libs/translatorManager";
@@ -339,15 +338,12 @@ export async function run(isUserscript = false) {
     });
     translatorManager.start();
 
-    // 9. 若当前页面是嵌套的 iframe，不进行视频字幕翻译，避免多个 iframe 里重复跑字幕服务造成冲突
+    // 9. 若当前页面是嵌套的 iframe 或 PDF 文档，不再执行后续初始化（保留原有行为）
     if (isIframe || isPdfDocument) {
       return;
     }
 
-    // 10. 启动视频字幕翻译子模块 (仅在顶级 frame 下运行)
-    runSubtitle({ href, setting: runtimeSetting, rule, isUserscript });
-
-    // 11. 在油猴环境下，每次进入顶级页面时尝试触发一次订阅规则的自动同步检查 (每日一次)
+    // 10. 在油猴环境下，每次进入顶级页面时尝试触发一次订阅规则的自动同步检查 (每日一次)
     if (isUserscript) {
       trySyncAllSubRules(setting);
     }

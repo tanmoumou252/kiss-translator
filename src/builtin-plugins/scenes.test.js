@@ -228,5 +228,5 @@ test.each(
     expect(rows).toHaveLength(1);
     expect(rows[0].result[0]).toBe(fixtures.expectedText);
     expect(fetchData).toHaveBeenCalled();
-    }
+  }
 );

@@ -12,23 +12,13 @@ import Layout from "./Layout";
 import SyncSetting from "./SyncSetting";
 import { SettingProvider } from "../../hooks/Setting";
 import ThemeProvider from "./OptionsTheme";
-import {
-  createContext,
-  useContext,
-  lazy,
-  Suspense,
-  useEffect,
-  useRef,
-  useState,
-} from "react";
-import { isGm, isExt } from "../../libs/client";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
+import { isExt } from "../../libs/client";
 import Diagnostics from "./Diagnostics";
 import { STOKEY_SETTING } from "../../config";
 import { AlertProvider } from "../../hooks/Alert";
 import { ConfirmProvider } from "../../hooks/Confirm";
-import Link from "@mui/material/Link";
 import Divider from "@mui/material/Divider";
-import Stack from "@mui/material/Stack";
 import Alert from "@mui/material/Alert";
 import Apis from "./Apis";
 import Prompts from "./Prompts";
@@ -38,7 +28,6 @@ import Tranbox from "./Tranbox";
 import FavWords from "./FavWords";
 import Playgound from "./Playground";
 import MouseHoverSetting from "./MouseHover";
-import SubtitleSetting from "./Subtitle";
 import StylesSetting from "./StylesSetting";
 import Backdrop from "@mui/material/Backdrop";
 import CircularProgress from "@mui/material/CircularProgress";
@@ -48,8 +37,6 @@ import {
   getRequiredOptionsSyncKeys,
   OPTIONS_SYNC_KEYS,
 } from "./startup";
-
-import { useI18n } from "../../hooks/I18n";
 
 export { normalizeOptionsPath as normalizeOptionsHashPath } from "./paths";
 
@@ -120,7 +107,6 @@ function OptionsRouter({ pendingKeys }) {
           <Route path="input" element={<InputSetting />} />
           <Route path="tranbox" element={<Tranbox />} />
           <Route path="mousehover" element={<MouseHoverSetting />} />
-          <Route path="subtitle" element={<SubtitleSetting />} />
           <Route path="apis" element={<Apis />} />
           <Route path="prompts" element={<Prompts />} />
           <Route path="terms" element={<TerminologyTables />} />
@@ -176,22 +162,8 @@ export default function Options() {
   if (error) {
     return (
       <center>
-        <Divider>
-          <Link
-            href={process.env.REACT_APP_SITEURL}
-          >{`KISS Translator v${process.env.REACT_APP_VERSION}`}</Link>
-        </Divider>
+        <Divider>{`KISS Translator v${process.env.REACT_APP_VERSION}`}</Divider>
         <Alert severity="error">{error}</Alert>
-        {isGm && (
-          <Stack spacing={2}>
-            <Link href={process.env.REACT_APP_USERSCRIPT_DOWNLOADURL}>
-              Install/Update Userscript for Tampermonkey/Violentmonkey
-            </Link>
-            <Link href={process.env.REACT_APP_USERSCRIPT_IOS_DOWNLOADURL}>
-              Install/Update Userscript for iOS Safari
-            </Link>
-          </Stack>
-        )}
       </center>
     );
   }

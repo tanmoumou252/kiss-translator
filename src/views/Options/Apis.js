@@ -116,14 +116,12 @@ import {
   normalizeThinkingSettings,
   DEFAULT_NOBATCH_PROMPT_SLUG,
   DEFAULT_BATCH_PROMPT_SLUG,
-  DEFAULT_SUBTITLE_PROMPT_SLUG,
   DEFAULT_DICTIONARY_PROMPT_SLUG,
   PROMPT_CATEGORY_BATCH_SYSTEM,
   getAllTranslationPromptOptions,
   getTranslationPromptDisplayName,
   getDictionaryPromptOptions,
   getPromptDisplayName,
-  getSubtitlePromptOptions,
 } from "../../config";
 import ValidationInput from "../../hooks/ValidationInput";
 import { supportsApiCapability } from "../../config/serviceSelection";
@@ -387,10 +385,6 @@ function LegacyApiFields({
         newData.nobatchUserPrompt = prompt.userPrompt;
       }
 
-      if (name === "subtitlePromptSlug" && prompt) {
-        newData.subtitlePrompt = prompt.systemPrompt;
-      }
-
       if (name === "dictPromptSlug" && prompt) {
         newData.dictPrompt = prompt.systemPrompt;
         newData.dictUserPrompt = prompt.userPrompt;
@@ -565,8 +559,6 @@ function LegacyApiFields({
     maxTokens = 20480,
     apiName = "",
     sourceType = apiType === OPT_TRANS_BUILTINAI ? "builtin" : "network",
-    modelRef = "",
-    device = "webgpu",
     useBatchFetch = false,
     useStream = true,
     streamRenderMode = "disabled",
@@ -589,7 +581,6 @@ function LegacyApiFields({
     thinkingEffort = "_default",
     batchPromptSlug = "",
     nobatchPromptSlug = "",
-    subtitlePromptSlug = "",
     dictPromptSlug = "",
   } = activeFormData;
   const hasCapability = (cap) => supportsApiCapability(activeFormData, cap);
@@ -600,14 +591,11 @@ function LegacyApiFields({
     (API_SPE_TYPES.ai.has(apiType) || apiType === OPT_TRANS_QWENMT);
   const hasTranslation = hasCapability("translate");
   const hasAiTranslation = hasTranslation && API_SPE_TYPES.ai.has(apiType);
-  const hasSegmentation = hasCapability("segmentSubtitle");
   const hasDictionary = hasCapability("dictionary");
   const hasLanguageModel =
     API_SPE_TYPES.ai.has(apiType) &&
-    ["translate", "segmentSubtitle", "dictionary", "summarize", "chat"].some(
-      hasCapability
-    );
-  const hasTextRuntime = hasAiTranslation || hasDictionary || hasSegmentation;
+    ["translate", "dictionary", "summarize", "chat"].some(hasCapability);
+  const hasTextRuntime = hasAiTranslation || hasDictionary;
   const contextForcesSerialBatch =
     useContext && API_SPE_TYPES.context.has(apiType);
 
@@ -661,12 +649,6 @@ function LegacyApiFields({
   )
     ? nobatchPromptSlug
     : DEFAULT_NOBATCH_PROMPT_SLUG;
-  const selectedSubtitlePromptSlug = Object.prototype.hasOwnProperty.call(
-    activeFormData,
-    "subtitlePromptSlug"
-  )
-    ? subtitlePromptSlug
-    : DEFAULT_SUBTITLE_PROMPT_SLUG;
   const selectedDictPromptSlug = Object.prototype.hasOwnProperty.call(
     activeFormData,
     "dictPromptSlug"
@@ -685,10 +667,6 @@ function LegacyApiFields({
   )
     ? selectedTranslationPromptSlug
     : translationPromptOptions[0]?.slug || "";
-  const subtitlePromptOptions = useMemo(
-    () => getSubtitlePromptOptions(prompts),
-    [prompts]
-  );
   const dictionaryPromptOptions = useMemo(
     () => getDictionaryPromptOptions(prompts),
     [prompts]
@@ -851,15 +829,14 @@ function LegacyApiFields({
             />
           </Box>
 
-          {apiType === OPT_TRANS_SYSTEM_TTS &&
-            hasCapability("speak") && (
-              <TtsVoiceSelect
-                api={activeFormData}
-                onChange={(value) =>
-                  handleChange({ target: { name: "voice", value } })
-                }
-              />
-            )}
+          {apiType === OPT_TRANS_SYSTEM_TTS && hasCapability("speak") && (
+            <TtsVoiceSelect
+              api={activeFormData}
+              onChange={(value) =>
+                handleChange({ target: { name: "voice", value } })
+              }
+            />
+          )}
 
           {sourceType === "network" &&
             (!API_SPE_TYPES.machine.has(apiType) ||
@@ -1183,7 +1160,7 @@ function LegacyApiFields({
             </Box>
           )}
 
-          {(hasAiTranslation || hasSegmentation || hasDictionary) && (
+          {(hasAiTranslation || hasDictionary) && (
             <>
               {hasAiTranslation && (
                 <Box>
@@ -1199,25 +1176,6 @@ function LegacyApiFields({
                     {translationPromptOptions.map((prompt) => (
                       <MenuItem key={prompt.slug} value={prompt.slug}>
                         {getTranslationPromptDisplayName(prompt, i18n)}
-                      </MenuItem>
-                    ))}
-                  </TextField>
-                </Box>
-              )}
-              {hasSegmentation && (
-                <Box>
-                  <TextField
-                    select
-                    fullWidth
-                    size="small"
-                    name="subtitlePromptSlug"
-                    value={selectedSubtitlePromptSlug}
-                    label={i18n("subtitle_prompt", "AI断句提示词")}
-                    onChange={handlePromptChange}
-                  >
-                    {subtitlePromptOptions.map((prompt) => (
-                      <MenuItem key={prompt.slug} value={prompt.slug}>
-                        {getPromptDisplayName(prompt, i18n)}
                       </MenuItem>
                     ))}
                   </TextField>

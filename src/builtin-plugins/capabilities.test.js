@@ -26,9 +26,9 @@ test.each(Object.keys(builtinServiceDefinitions))(
       },
     };
     expect(resolveBuiltinCapabilities(api)).not.toHaveProperty("parseImage");
-    expect(projectApiCapabilities(api).provider.capabilities).not.toHaveProperty(
-      "parseImage"
-    );
+    expect(
+      projectApiCapabilities(api).provider.capabilities
+    ).not.toHaveProperty("parseImage");
     expect(supportsVlmApi(api)).toBe(false);
   }
 );

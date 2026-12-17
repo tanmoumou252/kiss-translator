@@ -6,7 +6,6 @@ export const defaultPromptCapabilities = Object.freeze({
   batch: "translate",
   nobatch: "translate",
   dictionary: "dictionary",
-  subtitle: "segmentSubtitle",
   vlm: "parseImage",
   summary: "summarize",
   detectLanguage: "detectLanguage",
@@ -20,9 +19,7 @@ export const promptSlugFields = Object.freeze({
   batch: "batchPromptSlug",
   nobatch: "nobatchPromptSlug",
   dictionary: "dictPromptSlug",
-  subtitle: "subtitlePromptSlug",
   vlm: "vlmPromptSlug",
-  summary: "summaryPromptSlug",
   detectLanguage: "detectLanguagePromptSlug",
   suggest: "suggestPromptSlug",
   evaluate: "evaluatePromptSlug",
@@ -50,7 +47,6 @@ export function withDefaultPromptInput(instance, capability, input) {
         : "nobatch"
       : {
           dictionary: "dictionary",
-          segmentSubtitle: "subtitle",
           parseImage: "vlm",
           summarize: "summary",
           detectLanguage: "detectLanguage",

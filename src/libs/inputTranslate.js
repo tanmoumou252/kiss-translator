@@ -276,14 +276,12 @@ export class InputTranslator {
     inputRule = DEFAULT_INPUT_RULE,
     transApis = [],
     prompts = [],
-    subtitleSetting = {},
     translateVariants = true,
     parseLatex = false,
   } = {}) {
     this.#config = {
       inputRule,
       prompts,
-      subtitleSetting,
       transApis,
       translateVariants,
       parseLatex,
@@ -632,8 +630,7 @@ export class InputTranslator {
       if (!selectedApi) throw new Error("没有可用的翻译接口");
       const apiSetting = resolveApiPromptSettings(
         withScenePrompt(selectedApi, this.#config.inputRule),
-        this.#config.prompts,
-        this.#config.subtitleSetting
+        this.#config.prompts
       );
       const result = await apiTranslate({
         text,
@@ -680,15 +677,12 @@ export class InputTranslator {
     }
   }
 
-  updateConfig({ inputRule, transApis, prompts, subtitleSetting }) {
+  updateConfig({ inputRule, transApis, prompts }) {
     const wasEnabled = this.#isEnabled;
     if (wasEnabled) this.disable();
 
     if (inputRule) this.#config.inputRule = inputRule;
     if (prompts) this.#config.prompts = prompts;
-    if (subtitleSetting) {
-      this.#config.subtitleSetting = subtitleSetting;
-    }
     if (transApis) {
       this.#config.transApis = transApis;
     }

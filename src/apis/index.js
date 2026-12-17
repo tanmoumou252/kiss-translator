@@ -4,10 +4,7 @@ import {
   terminologySourceList,
   protectTerminologyText,
 } from "../libs/terminology";
-import {
-  loadTerminologySnapshot,
-  resolveTerminology,
-} from "../libs/terminologyStorage";
+import { loadTerminologySnapshot } from "../libs/terminologyStorage";
 import {
   apiGoogleLangdetect,
   apiBaiduLangdetect,
@@ -31,8 +28,6 @@ import {
   MSG_BUILTINAI_TRANSLATE,
   OPT_TRANS_BUILTINAI,
   OPT_TRANS_QWENMT,
-  URL_CACHE_SUBTITLE,
-  URL_CACHE_CONTEXT,
   OPT_LANGS_TO_CODE,
   OPT_LANGDETECTOR_MAP,
   OPT_TRANS_GOOGLE,
@@ -40,9 +35,7 @@ import {
   OPT_TRANS_TENCENT,
   INPUT_PLACE_TONE,
   INPUT_PLACE_GLOSSARY,
-  defaultContextSummaryPrompt,
   resolveEmptyApiPrompts,
-  resolveSummaryPrompt,
 } from "../config";
 import { getSetting } from "../libs/storage";
 import { logger } from "../libs/log";
@@ -52,14 +45,7 @@ import {
   normalizeLanguageCode,
 } from "../libs/language";
 import { getCacheDigest } from "../libs/cacheDigest";
-import {
-  handleTranslate,
-  handleDict,
-  handleSubtitle,
-  buildSubtitleSystemPrompt,
-  formatIndexSubtitleEvents,
-  handleSummarize,
-} from "./trans";
+import { handleTranslate, handleDict } from "./trans";
 import { getHttpCachePolyfill, putHttpCachePolyfill } from "../libs/cache";
 import { getBatchQueue } from "../libs/batchQueue";
 import { isBuiltinAIAvailable } from "../libs/browser";
@@ -545,10 +531,10 @@ const apiBuiltinAITranslate = async ({
   }
 
   const { fetchInterval, fetchLimit, httpTimeout } = apiSetting;
-  // 1. 获取限制并发的频率控制池，保障不频繁打爆本地 AI 进程
+  // 1. 获取限制并发的频率控制池，保障不频繁打爆浏览器内置 AI 进程
   const fetchPool = getFetchPool(fetchInterval, fetchLimit);
 
-  // 2. 执行带有超时机制 (withTimeout) 的本地 AI 翻译
+  // 2. 执行带有超时机制 (withTimeout) 的浏览器内置 AI 翻译
   const result = await withTimeout(
     fetchPool.push(fnPolyfill, {
       fn: chromeTranslate,
@@ -716,7 +702,7 @@ const executeApiTranslate = async ({
   // REVIEW: 极其精妙的缓存 Key (cacheOpts) 构造。
   // 特别是将项目的 REACT_APP_VERSION 版本号（仅前两位小版本）加入了缓存 key。
   // 这可以确保用户在升级扩展插件后，旧版本的翻译缓存会被自动作废，防止旧的翻译 Prompt/规则影响新版效果。
-  // 此外，如果当前是视频字幕翻译，还会缓存前 50 字符的上下文视频摘要信息，使上下文关联缓存更智能。
+  // 此外，若页面上下文带有摘要信息（docInfo.summary），还会缓存前 50 字符作为上下文关联缓存。
   const [v1, v2] = process.env.REACT_APP_VERSION.split(".");
   let promptSig = await getPromptCacheSig(
     apiSetting,
@@ -776,7 +762,7 @@ const executeApiTranslate = async ({
   // 2. 缓存未命中，分发执行翻译请求
   let translation = [];
   if (apiType === OPT_TRANS_BUILTINAI) {
-    // 2.1 浏览器本地 AI 翻译路径
+    // 2.1 浏览器内置 AI 翻译路径
     translation = await apiBuiltinAITranslate({
       text,
       from,
@@ -1039,305 +1025,4 @@ export const apiDict = async ({
   }
 
   return markdown;
-};
-
-/**
- * 专为视频外挂字幕 (Subtitle Segment) 订制的翻译处理函数。
- * 融合了视频上下文摘要，使得大模型字幕翻译语义更加贴合剧情，不会产生传统断句翻译的突兀感。
- * @param {Object} params 包含视频 ID、字幕块标识和当前切片字幕数组等。
- * @param {Function} [params.onSubtitleChunk] 字幕断句流式输出完整句子时触发的增量回调。
- * @param {AbortSignal} [params.signal] 当前字幕处理生命周期的取消信号，会下传到请求层。
- * @returns {Promise<Array<Object>>} 完整字幕断句与翻译结果。
- */
-export const apiSubtitle = async (args) => {
-  const api = args.apiSetting;
-  const scene = args.scene;
-  if (!scene && !api?.termsList?.length && !api?.terms)
-    return executeApiSubtitle(args);
-  const resolved = await resolveTerminology(
-    scene || {},
-    api,
-    args.terminologyTables
-  );
-  const aiTerms = Object.entries(resolved.glossary)
-    .map(([key, value]) => `${key},${value}`)
-    .join("\n");
-  // Segmentation must retain the original transcript and timing. When ordinary
-  // terms are active, translate the completed source cues in the normal text
-  // pipeline instead of trusting translations produced during segmentation.
-  const normalize = (cues) =>
-    resolved.normalEntries.length
-      ? cues.map((cue) => ({
-          ...cue,
-          translation: "",
-          _isDraftTranslation: true,
-        }))
-      : cues;
-  const result = await executeApiSubtitle({
-    ...args,
-    apiSetting: { ...api, aiTerms, terminologySignature: resolved.signature },
-    ...(args.onSubtitleChunk && {
-      onSubtitleChunk: (chunk) =>
-        args.onSubtitleChunk({
-          ...chunk,
-          subtitles: normalize(chunk.subtitles || []),
-        }),
-    }),
-  });
-  return normalize(result);
-};
-
-const executeApiSubtitle = async ({
-  videoId,
-  chunkSign,
-  fromLang = "auto",
-  toLang,
-  events = [],
-  apiSetting,
-  docInfo,
-  previousCues,
-  onSubtitleChunk,
-  signal,
-}) => {
-  if (!supportsApiCapability(apiSetting, "segmentSubtitle"))
-    throw Object.assign(
-      new Error("Subtitle capability is disabled or unsupported."),
-      { code: "CAPABILITY_DISABLED" }
-    );
-  if (!events?.length) return [];
-  const formattedEvents = formatIndexSubtitleEvents(
-    events,
-    apiSetting.subtitlePrompt
-  );
-  // chunk 哈希同时包含 AI 输入和内部时间轴，避免相同首尾时间误命中旧字幕。
-  const chunkHash = (
-    await getCacheDigest(
-      JSON.stringify(
-        formattedEvents.map((item, index) => [
-          item.id,
-          item.text,
-          events[index]?.start,
-          events[index]?.end,
-          // 新协议记录精确停顿；旧提示词仍使用 p 时继续纳入同一哈希槽位。
-          item.pauseMs || item.p || 0,
-        ])
-      ),
-      "subtitle-chunk-v4"
-    )
-  ).slice(0, 16);
-  // 对完成变量替换的最终提示词签名，动态视频上下文无需再维护独立 contextSig。
-  const renderedPrompt = buildSubtitleSystemPrompt({
-    subtitlePrompt: apiSetting.subtitlePrompt,
-    tone: apiSetting.tone,
-    from: fromLang,
-    to: toLang,
-    fromLang,
-    toLang,
-    docInfo,
-    aiTerms: apiSetting.aiTerms,
-  });
-  const cacheOpts = {
-    apiSlug: apiSetting.apiSlug,
-    apiType: apiSetting.apiType,
-    model: apiSetting.model,
-    videoId,
-    chunkSign,
-    chunkHash,
-    fromLang,
-    toLang,
-    segVer: 4,
-    terminologySignature: apiSetting.terminologySignature || "",
-    promptSig: (apiSetting.provider
-      ? await providerCacheSignature(apiSetting, "segmentSubtitle", {
-          renderedPrompt,
-          docInfo,
-          fromLang,
-          toLang,
-        })
-      : await getCacheDigest(renderedPrompt, PROMPT_CACHE_SALT)
-    ).slice(0, 16),
-  };
-  const cacheInput = `${URL_CACHE_SUBTITLE}?${queryString.stringify(cacheOpts)}`;
-
-  // 1. 读取视频字幕缓存
-  const cache = await getHttpCachePolyfill(cacheInput);
-  if (cache) {
-    return cache;
-  }
-
-  // 2. 发起使用视频级系统上下文的字幕断句与翻译请求。
-  const subtitles = await handleSubtitle({
-    events,
-    from: fromLang,
-    to: toLang,
-    apiSetting,
-    docInfo,
-    ...(previousCues?.length && { previousCues }),
-    onSubtitleChunk,
-    signal,
-  });
-  if (subtitles?.length) {
-    putHttpCachePolyfill(cacheInput, null, subtitles);
-    return subtitles;
-  }
-
-  return [];
-};
-
-/**
- * 对视频标题、简介和原始字幕轨进行长文本上下文的总结与归纳，提取视频核心大纲 (Video Context Summary)。
- * 归纳出的 summary 会反馈给字幕翻译 API，以便提供语义支撑。
- */
-export const apiSummarizeContext = async ({
-  videoId,
-  title,
-  description,
-  transcript,
-  apiSetting,
-}) => {
-  if (!supportsApiCapability(apiSetting, "summarize"))
-    throw Object.assign(
-      new Error("Summary capability is disabled or unsupported."),
-      { code: "CAPABILITY_DISABLED" }
-    );
-  const cacheOpts = {
-    apiSlug: apiSetting.apiSlug,
-    videoId,
-    promptVersion: PROMPT_CACHE_SALT,
-    ...((apiSetting.provider || apiSetting.enabledCapabilities) && {
-      providerSig: await providerCacheSignature(apiSetting, "summarize", {
-        title,
-        description,
-        transcript,
-      }),
-    }),
-  };
-  const cacheInput = `${URL_CACHE_CONTEXT}?${queryString.stringify(cacheOpts)}`;
-
-  // 1. 读取总结摘要缓存，避免每次打开同一视频重复对长文本请求总结
-  const cache = await getHttpCachePolyfill(cacheInput);
-  if (cache) {
-    return cache;
-  }
-
-  // 2. 调用大模型/特定接口生成视频提炼大纲
-  const summary = await handleSummarize({
-    title,
-    description,
-    transcript,
-    apiSetting,
-    prompt: defaultContextSummaryPrompt,
-  });
-
-  if (summary) {
-    putHttpCachePolyfill(cacheInput, null, summary);
-    return summary;
-  }
-
-  return "";
-};
-
-/**
- * 生成视频总结的确定性缓存签名。
- * 综合视频 ID、接口 slug、模型标识、目标语言、提示词模板内容（系统与用户提示词）以及输入内容（标题、简介、字幕），
- * 确保在字幕补全、元数据变更、修改提示词模板或切换语言时均能生成不同的签名。
- */
-export const getVideoSummarySignature = async ({
-  videoId = "",
-  title = "",
-  description = "",
-  transcript = "",
-  apiSetting = {},
-  prompt = {},
-  to = "zh-CN",
-}) => {
-  prompt = resolveSummaryPrompt(apiSetting, prompt);
-  const contentToDigest = [
-    PROMPT_CACHE_SALT,
-    videoId,
-    apiSetting?.apiSlug || "",
-    apiSetting?.modelRef || apiSetting?.model || "",
-    to,
-    prompt?.slug || "default",
-    prompt?.systemPrompt || "",
-    prompt?.userPrompt || "",
-    title,
-    description,
-    transcript,
-  ].join("\n---\n");
-
-  const digest =
-    apiSetting?.provider || apiSetting?.enabledCapabilities
-      ? await providerCacheSignature(apiSetting, "summarize", {
-          contentToDigest,
-        })
-      : await getCacheDigest(contentToDigest, "video_summary_v1");
-  const sig = (digest || "").slice(0, 16);
-  return `${videoId || "video"}_${apiSetting?.apiSlug || "api"}_${to}_${sig}`;
-};
-
-/**
- * 对视频标题、简介和原始字幕原稿生成结构化 Markdown 视频总结 (Video Summary)。
- * 支持使用 BuiltinAI 或网络大模型，支持指定自定义总结提示词和目标语言，支持缓存与强制重新生成。
- */
-export const apiSummarizeVideo = async ({
-  videoId,
-  title,
-  description,
-  transcript,
-  apiSetting,
-  prompt,
-  to = "zh-CN",
-  force = false,
-  signal,
-}) => {
-  if (!supportsApiCapability(apiSetting, "summarize"))
-    throw Object.assign(
-      new Error("Summary capability is disabled or unsupported."),
-      { code: "CAPABILITY_DISABLED" }
-    );
-  prompt = resolveSummaryPrompt(apiSetting, prompt);
-  const summarySig = await getVideoSummarySignature({
-    videoId,
-    title,
-    description,
-    transcript,
-    apiSetting,
-    prompt,
-    to,
-  });
-
-  const cacheOpts = {
-    apiSlug: apiSetting.apiSlug,
-    videoId,
-    to,
-    sig: summarySig,
-    type: "video_summary",
-  };
-  const cacheInput = `${URL_CACHE_CONTEXT}?${queryString.stringify(cacheOpts)}`;
-
-  if (!force) {
-    const cache = await getHttpCachePolyfill(cacheInput);
-    if (cache) {
-      return cache;
-    }
-  }
-
-  const summary = await handleSummarize({
-    title,
-    description,
-    transcript,
-    apiSetting,
-    prompt,
-    to,
-    signal,
-    cacheMode: force ? "refresh" : undefined,
-  });
-
-  if (summary) {
-    putHttpCachePolyfill(cacheInput, null, summary);
-    return summary;
-  }
-
-  return "";
 };

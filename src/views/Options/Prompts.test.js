@@ -3,8 +3,6 @@ import { createRoot } from "react-dom/client";
 import {
   PROMPT_CATEGORY_BATCH_SYSTEM,
   PROMPT_CATEGORY_DICTIONARY,
-  PROMPT_CATEGORY_SUBTITLE,
-  PROMPT_CATEGORY_SUMMARY,
   PROMPT_CATEGORY_USER,
   PROMPT_CATEGORY_VLM,
 } from "../../config";
@@ -127,18 +125,11 @@ describe("Prompts search navigation", () => {
 
   test("selects a template with a user field and reopens it on repeated search", async () => {
     const user = createPrompt(PROMPT_CATEGORY_USER);
-    const subtitle = createPrompt(PROMPT_CATEGORY_SUBTITLE);
-    const view = renderPrompts([subtitle, user]);
-    expect(view.container.querySelector('[name="userPrompt"]')).toBeNull();
+    const view = renderPrompts([user]);
 
     await view.search({ target: "user_prompt", navigationKey: "first" });
 
     expect(view.container.querySelector('[name="userPrompt"]')).not.toBeNull();
-    const subtitleButton = Array.from(
-      view.container.querySelectorAll(".MuiListItemButton-root")
-    ).find((button) => button.textContent === subtitle.name);
-    await act(async () => subtitleButton.click());
-    expect(view.container.querySelector('[name="userPrompt"]')).toBeNull();
 
     await view.search({ target: "user_prompt", navigationKey: "second" });
 
@@ -147,55 +138,9 @@ describe("Prompts search navigation", () => {
     expect(view.promptListValue.updatePrompt).not.toHaveBeenCalled();
     view.unmount();
   });
-
-  test("preserves an unsaved subtitle draft on cancel and confirms again on retry", async () => {
-    const subtitle = createPrompt(PROMPT_CATEGORY_SUBTITLE);
-    const view = renderPrompts([subtitle, createPrompt(PROMPT_CATEGORY_USER)]);
-    const input = view.container.querySelector('[name="name"]');
-    act(() => {
-      Object.getOwnPropertyDescriptor(
-        HTMLInputElement.prototype,
-        "value"
-      ).set.call(input, "Unsaved subtitle");
-      input.dispatchEvent(new Event("input", { bubbles: true }));
-    });
-    mockConfirm.mockResolvedValueOnce(false);
-
-    await view.search({ target: "user_prompt", navigationKey: "first" });
-    view.rerender([subtitle, createPrompt(PROMPT_CATEGORY_USER)]);
-
-    expect(view.container.querySelector('[name="name"]').value).toBe(
-      "Unsaved subtitle"
-    );
-    expect(view.container.querySelector('[name="userPrompt"]')).toBeNull();
-    expect(mockConfirm).toHaveBeenCalledTimes(1);
-    mockConfirm.mockResolvedValueOnce(true);
-
-    await view.search({ target: "user_prompt", navigationKey: "second" });
-
-    expect(view.container.querySelector('[name="userPrompt"]')).not.toBeNull();
-    expect(mockConfirm).toHaveBeenCalledTimes(2);
-    expect(view.promptListValue.updatePrompt).not.toHaveBeenCalled();
-    view.unmount();
-  });
 });
 
 describe("Prompts", () => {
-  test("summary prompts expose both fields and supported placeholders", () => {
-    const { container, unmount } = renderPrompts(PROMPT_CATEGORY_SUMMARY);
-    expect(container.querySelector('[name="systemPrompt"]')).not.toBeNull();
-    expect(container.querySelector('[name="userPrompt"]')).not.toBeNull();
-    for (const placeholder of [
-      "{{title}}",
-      "{{description}}",
-      "{{transcript}}",
-      "{{to}}",
-    ])
-      expect(container.textContent).toContain(placeholder);
-    expect(container.textContent).not.toContain("{{glossary}}");
-    unmount();
-  });
-
   test("dictionary prompts offer the glossary placeholder", () => {
     const { container, unmount } = renderPrompts(PROMPT_CATEGORY_DICTIONARY);
     expect(container.textContent).toContain("{{glossary}}");
@@ -411,17 +356,10 @@ describe("Prompts", () => {
       PROMPT_CATEGORY_DICTIONARY,
       PROMPT_CATEGORY_BATCH_SYSTEM,
     ];
-    const hiddenCategories = [PROMPT_CATEGORY_SUBTITLE];
 
     for (const category of visibleCategories) {
       const { container, unmount } = renderPrompts(category);
       expect(container.textContent).toContain("用户提示词");
-      unmount();
-    }
-
-    for (const category of hiddenCategories) {
-      const { container, unmount } = renderPrompts(category);
-      expect(container.textContent).not.toContain("用户提示词");
       unmount();
     }
   });

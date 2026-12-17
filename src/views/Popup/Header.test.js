@@ -144,7 +144,7 @@ describe("Popup Header support menu", () => {
     );
   });
 
-  test("opens homepage when brand logo is clicked", () => {
+  test("brand logo is inert and does not navigate", () => {
     act(() => {
       root.render(<Header />);
     });
@@ -153,11 +153,7 @@ describe("Popup Header support menu", () => {
     expect(brandBtn).not.toBeNull();
     act(() => brandBtn.click());
 
-    expect(window.open).toHaveBeenCalledWith(
-      process.env.REACT_APP_SITEURL,
-      "_blank",
-      "noopener,noreferrer"
-    );
+    expect(window.open).not.toHaveBeenCalled();
   });
 
   test("collapses to a close button when hosted in the page", () => {

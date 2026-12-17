@@ -30,14 +30,6 @@
   "web_accessible_resources": [
     {
       "resources": [
-        "injector-subtitle.js"
-      ],
-      "matches": [
-        "https://www.youtube.com/*"
-      ]
-    },
-    {
-      "resources": [
         "injector-shadowroot.js",
         "api/*"
       ],

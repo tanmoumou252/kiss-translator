@@ -35,7 +35,7 @@ KISS Translator runs across browser extensions (MV3), userscripts, and web pages
 - **Provider Plugin Sandbox & Network Scope**: Bypasses of declared plugin network allowlists (`src/providers/packageNetwork.js`, `src/providers/originRules.js`) or script worker isolation (`src/providers/scriptWorker.js`). Note that external plugin authorization is intentionally device-local and not synced across devices.
 - **Credentials, Sync Encryption & Privacy**: Unauthorized exposure of stored API keys, weaknesses in encrypted sync (`src/libs/syncCrypto.js`), or credential leakage in diagnostic log exports (`src/libs/diagnostics/privacy.js`).
 - **File Bridge Isolation**: Leaking extension credentials or privileged capabilities to web pages via `src/fileBridge.js`.
-- **HTML/DOM Injection & XSS**: Untrusted content escaping sanitization (`dompurify`, `src/libs/trustedTypes.js`) during webpage, subtitle, or document/EPUB/PDF rendering.
+- **HTML/DOM Injection & XSS**: Untrusted content escaping sanitization (`dompurify`, `src/libs/trustedTypes.js`) during webpage, or document/EPUB/PDF rendering.
 
 ## Out of Scope
 

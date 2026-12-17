@@ -153,10 +153,6 @@ export default function Layout() {
         i18n("touch_settings_description"),
       ],
       "/input": [i18n("input_translate"), i18n("options_input_description")],
-      "/subtitle": [
-        i18n("subtitle_translate"),
-        i18n("options_subtitle_description"),
-      ],
       "/apis": [
         i18n("options_service_config", "服务配置"),
         i18n("options_services_description"),

@@ -1,6 +1,5 @@
 import { I18N, UI_LANGS, registerI18n } from "../../config/i18n";
 import { TERMINOLOGY_PLAYGROUND_I18N } from "../../config/locales/terminologyPlayground";
-import { SUBTITLE_PLAYGROUND_I18N } from "../../config/locales/subtitlePlayground";
 import {
   SETTINGS_SEARCH_KEYS,
   SETTINGS_SEARCH_LABELS,
@@ -14,7 +13,6 @@ import {
 // The Options entry imports Playground pages, which register these dictionaries.
 beforeAll(() => {
   registerI18n(TERMINOLOGY_PLAYGROUND_I18N);
-  registerI18n(SUBTITLE_PLAYGROUND_I18N);
 });
 
 const labels = {
@@ -24,7 +22,6 @@ const labels = {
   selection: "selection_translate",
   hover: "touch_paragraph",
   input: "input_translate",
-  subtitle: "subtitle_translate",
   apis: "options_translation_services",
   prompts: "prompt_management",
   sync: "options_data_sync",
@@ -77,7 +74,6 @@ test.each([
   ["划词按钮外观", "selection", "tranbtn_appearance"],
   ["阅读字号", "selection", "tranbox_font_size"],
   ["黑名单", "selection", "blacklist"],
-  ["断句", "subtitle", "ai_segmentation"],
   ["加密", "sync", "data_sync_encrypt_key"],
   ["system prompt", "prompts", "system_prompt", "en"],
   ["REQUEST TIMEOUT", "overview", "http_timeout", "en"],
@@ -93,31 +89,15 @@ test.each([
   expect(result?.[4].map((entry) => entry.key)).toContain(key);
 });
 
-test("matches only child settings even when the query matches their page title", () => {
-  const subtitle = search("字幕").find(([id]) => id === "subtitle");
-  expect(subtitle[4].map((entry) => entry.key)).toEqual([
-    "toggle_subtitle_translate",
-    "settings_subtitle_auto_start",
-    "show_subtitle_list",
-    "subtitle_loading_notification",
-    "remember_subtitle_position",
-  ]);
-  const result = search("字幕翻译").find(([id]) => id === "subtitle");
-  expect(result[4].map((entry) => entry.key)).toEqual([
-    "toggle_subtitle_translate",
-  ]);
-  expect(search("this setting does not exist")).toHaveLength(0);
-});
-
 test("does not use group or page titles to satisfy any search term", () => {
   const groups = [
     {
       label: "通用",
       items: [
         [
-          "subtitle",
-          "字幕翻译",
-          "/subtitle",
+          "apis",
+          "服务配置",
+          "/apis",
           null,
           [{ key: "to_lang", label: "目标语言", text: "目标语言 language" }],
         ],
@@ -127,9 +107,9 @@ test("does not use group or page titles to satisfy any search term", () => {
   ];
   for (const query of [
     "通用",
-    "字幕",
+    "服务配置",
     "图片翻译",
-    "字幕 language",
+    "服务配置 language",
     "通用 语言",
   ])
     expect(searchSettingsGroups(groups, query, "zh")).toEqual([]);

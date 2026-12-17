@@ -143,14 +143,6 @@ const samples = {
   detectLanguage: [{ text: "hello" }, { language: "en", confidence: 0.9 }],
   dictionary: [{ text: "word" }, { text: "definition", format: "markdown" }],
   suggest: [{ text: "hel" }, { items: ["hello"] }],
-  segmentSubtitle: [
-    { items: [{ id: "cue", text: "hello", start: 0, end: 1 }] },
-    { groups: [{ ids: ["cue"], text: "hello" }] },
-  ],
-  transcribe: [
-    { audio },
-    { text: "speech", segments: [{ text: "speech", start: 0, end: 1 }] },
-  ],
   recognizeText: [
     { image },
     {
@@ -207,35 +199,6 @@ const samples = {
   speak: [{ text: "hello" }, { status: "ended" }],
 };
 
-test("video ASR requires real timestamps while existing text transcription remains valid", () => {
-  expect(() =>
-    validateInput("transcribe", { audio, requireTimestamps: "true" })
-  ).toThrow();
-  const input = { audio, requireTimestamps: true };
-  expect(() => validateResult("transcribe", { text: "hello" }, input)).toThrow(
-    "timestamps"
-  );
-  expect(() =>
-    validateResult("transcribe", { text: "hello", segments: [] }, input)
-  ).toThrow("timestamps");
-  expect(() =>
-    validateResult(
-      "transcribe",
-      {
-        text: "hello",
-        segments: [{ text: "hello", start: 0, end: 0 }],
-      },
-      input
-    )
-  ).toThrow("timestamps");
-  expect(
-    validateResult("transcribe", { text: "", segments: [] }, input)
-  ).toEqual({ text: "", segments: [] });
-  expect(validateResult("transcribe", { text: "hello" }, { audio })).toEqual({
-    text: "hello",
-  });
-});
-
 test.each(Object.entries(samples))(
   "%s validates a concrete input and result, rejecting missing inputs/results",
   (capability, [input, result]) => {
@@ -252,11 +215,6 @@ test("malformed IDs, reversed times and falsely declared geometry are rejected",
     validateResult("translate", { items: [{ id: "other", text: "x" }] }, input)
   ).toThrow("IDs");
   expect(() =>
-    validateInput("segmentSubtitle", {
-      items: [{ id: "0", text: "x", start: 2, end: 1 }],
-    })
-  ).toThrow("times");
-  expect(() =>
     validateResult(
       "recognizeText",
       { text: "x", format: "text" },
@@ -264,11 +222,6 @@ test("malformed IDs, reversed times and falsely declared geometry are rejected",
       { coordinates: true }
     )
   ).toThrow("coordinates");
-  expect(() =>
-    validateResult("transcribe", { text: "x" }, samples.transcribe[0], {
-      timestamps: true,
-    })
-  ).toThrow("timestamps");
 });
 
 test("event IDs cannot refer to another item or capability", () => {
@@ -336,19 +289,4 @@ test("VLM image tasks validate modes and coordinates independently from the mode
       input
     )
   ).toThrow("blocks");
-});
-
-test("optional timestamps use actual response even when the provider declares them", () => {
-  const input = { audio, requireTimestamps: false };
-  expect(
-    validateResult("transcribe", { text: "hello" }, input, { timestamps: true })
-  ).toEqual({ text: "hello" });
-  expect(() =>
-    validateResult(
-      "transcribe",
-      { text: "hello", segments: [{ start: 2, end: 1, text: "hello" }] },
-      input,
-      { timestamps: true }
-    )
-  ).toThrow();
 });

@@ -291,13 +291,9 @@ export function Trantab({ isSeparate = false, isVisible = true }) {
   const serializedTransApis = useMemo(
     () =>
       JSON.stringify(
-        resolveApiPromptList(
-          setting?.transApis,
-          setting?.prompts,
-          setting?.subtitleSetting
-        )
+        resolveApiPromptList(setting?.transApis, setting?.prompts)
       ),
-    [setting?.transApis, setting?.prompts, setting?.subtitleSetting]
+    [setting?.transApis, setting?.prompts]
   );
   // Storage updates can recreate JSON objects without changing API settings.
   // Preserve their identity so unrelated settings do not cancel active requests.

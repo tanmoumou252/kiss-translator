@@ -148,10 +148,7 @@ const getComparableFormValues = (values) => {
     comparable.transOnlyRevertDelay = GLOBAL_KEY;
   }
   // Number inputs and older saved rules can represent the same value differently.
-  for (const name of [
-    "splitLength",
-    "transOnlyRevertDelay",
-  ]) {
+  for (const name of ["splitLength", "transOnlyRevertDelay"]) {
     const value = comparable[name];
     // Personal numeric zero inherits; a string zero overrides the global value.
     if (comparable.pattern !== GLOBAL_KEY && value === 0) continue;
@@ -1108,7 +1105,6 @@ function RuleFields({ rule, rules, setShow, setKeyword, draftId }) {
               onChange={handleChange}
               maxRows={10}
             />
-
           </>
         )}
 

@@ -23,13 +23,11 @@ import { createAssetStore } from "../../providers/transport";
 import { applyTestPrompt } from "../../providers/testInput";
 import { resolveApiPromptSettings } from "../../config/prompt";
 import { usePromptList } from "../../hooks/Prompt";
-import { useSetting } from "../../hooks/Setting";
 
 /** Native test calls the same compiled capability entry as scenes; no user-script grant/Sval. */
 export default function NativeCapabilityTest({ api, translationTest }) {
   const i18n = useI18n();
   const { prompts } = usePromptList();
-  const { setting } = useSetting();
   const [names, setNames] = useState(() => enabledApiCapabilities(api));
   const [capability, setCapability] = useState(
     () => enabledApiCapabilities(api)[0] || ""
@@ -93,16 +91,11 @@ export default function NativeCapabilityTest({ api, translationTest }) {
     const job = { cancel() {} };
     active.current = job;
     try {
-      const resolvedApi = resolveApiPromptSettings(
-        api,
-        prompts,
-        setting?.subtitleSetting
-      );
+      const resolvedApi = resolveApiPromptSettings(api, prompts);
       const input = applyTestPrompt(
         capability,
         createTestInput(capability, text, file, assets),
-        resolvedApi,
-        { prompts, subtitleSetting: setting?.subtitleSetting }
+        resolvedApi
       );
       const call = invokeService(resolvedApi, capability, input, {
         assets,

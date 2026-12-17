@@ -11,12 +11,7 @@ jest.mock("../libs/fetch", () => ({
 
 jest.mock("../libs/docInfo", () => ({ getDocInfo: () => ({}) }));
 
-import {
-  genTransReq,
-  handleTranslate,
-  handleSubtitle,
-  handleSummarize,
-} from "./trans";
+import { genTransReq, handleTranslate } from "./trans";
 import {
   DEFAULT_API_LIST,
   OPT_TRANS_OPENCODEGO,
@@ -198,33 +193,4 @@ test("stream fallback preserves the session sent by the streaming request", asyn
   expect(fallback.headers[sessionHeader]).toBe(
     streaming.headers[sessionHeader]
   );
-});
-
-test("subtitle and summary requests also carry the session without relying on hooks", async () => {
-  fetchData.mockResolvedValueOnce({
-    choices: [
-      {
-        message: { content: JSON.stringify([{ e: 0, o: "hello", t: "你好" }]) },
-      },
-    ],
-  });
-  const apiSetting = getApiSetting();
-  await handleSubtitle({
-    events: [{ start: 0, end: 1000, text: "hello" }],
-    from: "en",
-    to: "zh-CN",
-    apiSetting,
-  });
-  fetchData.mockResolvedValueOnce({
-    choices: [{ message: { content: "A greeting." } }],
-  });
-  await handleSummarize({
-    title: "Example",
-    transcript: "hello",
-    apiSetting,
-    prompt: { userPrompt: "{{transcript}}" },
-  });
-  const subtitleId = fetchData.mock.calls[0][1].headers[sessionHeader];
-  expect(subtitleId).toMatch(uuidPattern);
-  expect(fetchData.mock.calls[1][1].headers[sessionHeader]).toBe(subtitleId);
 });

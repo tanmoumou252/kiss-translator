@@ -1,8 +1,4 @@
-import {
-  parseNativeDictionaryResponse as parseDictRes,
-  parseNativeSummaryResponse,
-  parseNativeSubtitleResponse,
-} from "../builtin-plugins/textResponses";
+import { parseNativeDictionaryResponse as parseDictRes } from "../builtin-plugins/textResponses";
 import { nativeResponseParsers } from "../builtin-plugins/responses";
 import { getStreamDelta } from "../builtin-plugins/streamResponses";
 import { getBuiltinServiceDefinition } from "../builtin-plugins/definitions";
@@ -13,12 +9,10 @@ import {
   OPT_TRANS_OPENCODEGO,
   OPT_TRANS_GEMINI,
   OPT_TRANS_CLAUDE,
-  OPT_TRANS_BUILTINAI,
   INPUT_PLACE_FROM,
   INPUT_PLACE_TO,
   INPUT_PLACE_TEXT,
   defaultSystemPrompt,
-  defaultSubtitlePrompt,
   defaultNobatchPrompt,
   defaultNobatchUserPrompt,
   INPUT_PLACE_TONE,
@@ -36,10 +30,7 @@ import {
   PROMPT_PROTOCOL_LINE,
   PROMPT_PROTOCOL_XML,
   PROMPT_PROTOCOL_JSON,
-  MSG_BUILTINAI_SUMMARIZE,
 } from "../config";
-import { isExt } from "../libs/client";
-import { isBg } from "../libs/browser";
 
 import {
   callLegacyRequestHook,
@@ -57,30 +48,18 @@ import { parseCompleteTranslationSegments } from "../libs/aiResponseParser";
 import {
   parseStreamingSegments,
   createStreamingJsonParser,
-  createStreamingSubtitleParser,
   createRealtimeStreamParser,
   detectStreamFormat,
 } from "../libs/stream";
-import { createSubtitleIndexAligner } from "../libs/subtitleIndexAlign";
 import { logger } from "../libs/log";
 import { startLogTask } from "../libs/diagnostics/task";
 import { fetchData, fetchStream } from "../libs/fetch";
 import { getMsgHistory } from "./history";
 import { getOpenCodeSessionId } from "./opencode";
-import { parseBilingualVtt } from "../subtitle/vtt";
 import { getDocInfo } from "../libs/docInfo";
-import { chromeSummarize } from "../libs/builtinAI";
-import { sendBgMsg } from "../libs/msg";
-import {
-  isLegacyIndexSubtitleItem,
-  mapBoundaryItemToCue,
-} from "../subtitle/subtitleBoundaryProtocol";
 
-import { resolveSummaryPrompt, resolveEmptyApiPrompts } from "../config";
-import {
-  assertPromptMessages,
-  renderTemplate,
-} from "../providers/sdk/template";
+import { resolveEmptyApiPrompts } from "../config";
+import { assertPromptMessages } from "../providers/sdk/template";
 
 import { selectNativeEndpoint } from "../builtin-plugins/credentials";
 
@@ -244,26 +223,6 @@ const genUserPrompt = (args) =>
     true
   );
 
-// 统一生成最终字幕系统提示词；缓存签名与实际请求必须复用同一结果。
-export const buildSubtitleSystemPrompt = (args) =>
-  renderPrompt(args.subtitlePrompt, args);
-
-// 字幕用户消息默认保持纯 JSON；若提供紧邻前一块的少量双语参考，则以只读前文形式附在前面以维持跨块翻译连贯性。
-export const buildSubtitleUserPrompt = ({ formattedEvents, previousCues }) => {
-  const payload = JSON.stringify(formattedEvents);
-  const refs = (Array.isArray(previousCues) ? previousCues : [])
-    .filter((cue) => cue?.text?.trim())
-    .slice(-5);
-  if (!refs.length) return payload;
-  const refLines = refs.map((cue) => {
-    const src = cue.text.trim();
-    const tr =
-      typeof cue.translation === "string" ? cue.translation.trim() : "";
-    return tr ? `- ${src} => ${tr}` : `- ${src}`;
-  });
-  return `Previous translated subtitles (reference only for continuity; DO NOT repeat, translate, or include in groups):\n${refLines.join("\n")}\n\nCurrent input JSON array:\n${payload}`;
-};
-
 /**
  * 强健的大模型翻译结果解析器 (AI Response Robust Parser)。
  * 完美解决大模型在翻译时常混杂的 Markdown、未闭合 JSON、XML、数字列表及无规换行文本的纠错与规避问题。
@@ -380,150 +339,6 @@ export const alignBatchTranslations = (items, totalCount) => {
   return results;
 };
 
-/** 依据时间差计算旧版字幕输入使用的停顿等级。 */
-const getPauseLevel = (gapMs) => {
-  if (!Number.isFinite(gapMs) || gapMs <= 300) return 0;
-  if (gapMs <= 600) return 1;
-  if (gapMs <= 1200) return 2;
-  return 3;
-};
-
-/**
- * 根据提示词识别字幕断句协议，供请求格式、缓存和 Playground 共用。
- */
-export const detectSubtitleProtocol = (prompt = "") => {
-  const normalizedPrompt = String(prompt);
-  if (/WEBVTT|MM:SS\.mmm|-->/i.test(normalizedPrompt)) return "vtt-legacy";
-  if (/\{\s*["']?s["']?\s*:/.test(normalizedPrompt)) return "index-v1";
-
-  // 自定义提示词明确描述旧 p 等级时继续发送原结构，避免静默破坏已有配置。
-  const mentionsQuotedP = /["'`]p["'`]/i.test(normalizedPrompt);
-  const mentionsPauseLevel = /pause\s+levels?|停顿等级|暫停等級/i.test(
-    normalizedPrompt
-  );
-  if (mentionsQuotedP && mentionsPauseLevel) return "boundary-v2";
-  return "boundary-v3";
-};
-
-/** 将播放器事件压缩成发送给 AI 的稳定索引 JSON 结构。 */
-export const formatIndexSubtitleEvents = (events, prompt = "") => {
-  const protocol = detectSubtitleProtocol(prompt);
-  const usesLegacyPauseLevel =
-    protocol === "boundary-v2" ||
-    protocol === "index-v1" ||
-    protocol === "vtt-legacy";
-
-  return events.map((e, i) => {
-    const item = { id: i, text: e.text };
-    if (usesLegacyPauseLevel && i > 0) {
-      const p = getPauseLevel(e.start - events[i - 1].end);
-      if (p) item.p = p;
-    } else if (!usesLegacyPauseLevel && i < events.length - 1) {
-      // pauseMs 挂在停顿前的事件上，可直接作为该事件成为句末的边界提示。
-      const pauseMs = Math.round(events[i + 1].start - e.end);
-      if (pauseMs > 0) item.pauseMs = pauseMs;
-    }
-    return item;
-  });
-};
-
-const usesIndexSubtitleInput = (prompt = "") => {
-  // 只有明确声明 VTT 的旧提示词继续接收旧结构；其余字幕请求统一使用纯索引 JSON。
-  return detectSubtitleProtocol(prompt) !== "vtt-legacy";
-};
-
-const parseIndexSubtitleRes = (raw, events, fromLang = "auto") => {
-  // 对齐器只建一次词表：buildResult 在截断修复兜底时可能执行两次。
-  const aligner = createSubtitleIndexAligner(events);
-  const buildResult = (data) => {
-    if (!Array.isArray(data) || !data.length) return null;
-    const legacyItems = data.map(isLegacyIndexSubtitleItem);
-    // 同一响应混用新旧协议会使游标语义不明确，直接交给尾部恢复逻辑处理。
-    if (legacyItems.some(Boolean) && !legacyItems.every(Boolean)) return null;
-
-    if (!legacyItems[0]) {
-      const result = [];
-      let nextIndex = 0;
-      for (const item of data) {
-        const cue = mapBoundaryItemToCue(item, events, nextIndex, fromLang);
-        // 新协议一旦出现非法边界，停止接收后续对象，保留已验证的连续前缀。
-        if (!cue) break;
-        result.push(cue);
-        nextIndex = cue._ei + 1;
-      }
-      return result.length ? result : null;
-    }
-
-    const result = [];
-    for (const seg of data) {
-      const s = Number(seg.s ?? seg.start_id);
-      const e = Number(seg.e ?? seg.end_id);
-      if (!Number.isInteger(s) || !Number.isInteger(e)) continue;
-      const startIdx = Math.max(0, Math.min(s, events.length - 1));
-      const endIdx = Math.max(startIdx, Math.min(e, events.length - 1));
-      const text = String(seg.o ?? seg.original ?? "");
-      const fixed = aligner.realign(s, e, text);
-      result.push({
-        start: events[fixed?.startIdx ?? startIdx].start,
-        end: events[fixed?.endIdx ?? endIdx].end,
-        text,
-        translation: String(seg.t ?? seg.translation ?? ""),
-        // _si/_ei 保留模型原始索引：去重键与尾句重试语义依赖它们。
-        _si: s,
-        _ei: e,
-        // 仅在确实发生纠偏时记录覆盖索引，避免扩大普通结果的数据表面。
-        ...(fixed && {
-          _alignedSi: fixed.startIdx,
-          _alignedEi: fixed.endIdx,
-        }),
-      });
-    }
-    return result.length ? result : null;
-  };
-
-  const stripped = stripMarkdownCodeBlock(String(raw ?? "")).trim();
-  // AI 有时在 JSON 值以 >> 开头时丢掉冒号和引号: "o">> → "o":">>
-  const repaired = stripped.replace(/"([a-z_]+)">>/g, '"$1":">>');
-
-  try {
-    return buildResult(JSON.parse(repaired));
-  } catch {
-    try {
-      // 响应被截断时，从最后一个完整对象闭合处补上数组尾括号，保留可验证前缀。
-      const arrayStart = repaired.indexOf("[");
-      const lastObjectEnd = repaired.lastIndexOf("}");
-      if (arrayStart < 0 || lastObjectEnd < arrayStart) return null;
-      return buildResult(
-        JSON.parse(repaired.slice(arrayStart, lastObjectEnd + 1) + "]")
-      );
-    } catch {
-      return null;
-    }
-  }
-};
-
-const parseSTRes = (raw, events = null, fromLang = "auto") => {
-  if (!raw) {
-    return [];
-  }
-
-  if (events?.length) {
-    const indexed = parseIndexSubtitleRes(raw, events, fromLang);
-    if (indexed) return indexed;
-  }
-
-  try {
-    const data = parseBilingualVtt(raw);
-    if (Array.isArray(data)) {
-      return data;
-    }
-  } catch (err) {
-    logger.child("translation").warn("parse AI Res: subtitle", err);
-  }
-
-  return [];
-};
-
 /**
  * 构建统一的 Fetch init 对象。
  * 对请求体和方法做健全处理。
@@ -571,7 +386,7 @@ const genInit = ({
  * @returns
  */
 export const genTransReq = async ({ reqHook, renderedPrompts, ...args }) => {
-  if (!args.events && args.vlmPrompt === undefined && !renderedPrompts)
+  if (args.vlmPrompt === undefined && !renderedPrompts)
     args = resolveEmptyApiPrompts(args);
   Object.assign(args, selectNativeEndpoint(args));
   const {
@@ -580,7 +395,6 @@ export const genTransReq = async ({ reqHook, renderedPrompts, ...args }) => {
     systemPrompt,
     batchUserPrompt,
     batchProtocol,
-    subtitlePrompt,
     // userPrompt,
     nobatchPrompt,
     nobatchUserPrompt,
@@ -594,7 +408,6 @@ export const genTransReq = async ({ reqHook, renderedPrompts, ...args }) => {
     aiTerms,
     customHeader,
     customBody,
-    events,
     tone,
     docInfo: externalDocInfo,
   } = args;
@@ -611,56 +424,35 @@ export const genTransReq = async ({ reqHook, renderedPrompts, ...args }) => {
   } else if (getBuiltinServiceDefinition(apiType)?.usesMessages) {
     const docInfo = externalDocInfo || getDocInfo();
 
-    let baseSystemPrompt = events
-      ? buildSubtitleSystemPrompt({
-          subtitlePrompt,
-          from,
-          to,
-          fromLang,
-          toLang,
-          texts,
-          docInfo,
-          tone,
-          aiTerms,
-        })
-      : genSystemPrompt({
-          systemPrompt: useBatchFetch ? systemPrompt : nobatchPrompt,
-          batchProtocol,
-          from,
-          to,
-          fromLang,
-          toLang,
-          texts,
-          docInfo,
-          tone,
-          glossary,
-          aiTerms,
-        });
-
-    args.systemPrompt = baseSystemPrompt;
-    args.userPrompt = events
-      ? buildSubtitleUserPrompt({
-          formattedEvents: usesIndexSubtitleInput(subtitlePrompt)
-            ? formatIndexSubtitleEvents(events, subtitlePrompt)
-            : events,
-          previousCues: args.previousCues,
-        })
-      : genUserPrompt({
-          nobatchUserPrompt,
-          batchUserPrompt,
-          batchProtocol,
-          useBatchFetch,
-          from,
-          to,
-          fromLang,
-          toLang,
-          texts,
-          docInfo,
-          tone,
-          glossary,
-          aiTerms,
-        });
-    if (!events) assertPromptMessages(args.systemPrompt, args.userPrompt);
+    args.systemPrompt = genSystemPrompt({
+      systemPrompt: useBatchFetch ? systemPrompt : nobatchPrompt,
+      batchProtocol,
+      from,
+      to,
+      fromLang,
+      toLang,
+      texts,
+      docInfo,
+      tone,
+      glossary,
+      aiTerms,
+    });
+    args.userPrompt = genUserPrompt({
+      nobatchUserPrompt,
+      batchUserPrompt,
+      batchProtocol,
+      useBatchFetch,
+      from,
+      to,
+      fromLang,
+      toLang,
+      texts,
+      docInfo,
+      tone,
+      glossary,
+      aiTerms,
+    });
+    assertPromptMessages(args.systemPrompt, args.userPrompt);
   }
 
   // Old turns cannot stand in for an empty current template input.
@@ -692,17 +484,6 @@ export const genTransReq = async ({ reqHook, renderedPrompts, ...args }) => {
     return genInit(request);
   };
 
-  if (events && apiType === OPT_TRANS_GEMINI) {
-    if (body?.generation_config) {
-      body.response_format = {
-        type: "text",
-        mime_type: "application/json",
-      };
-    } else if (body?.generationConfig) {
-      body.generationConfig.responseMimeType = "application/json";
-    }
-  }
-
   // 合并用户自定义headers和body
   if (customHeader?.trim()) {
     Object.assign(headers, parseJsonObj(customHeader));
@@ -711,7 +492,7 @@ export const genTransReq = async ({ reqHook, renderedPrompts, ...args }) => {
     Object.assign(body, parseJsonObj(customBody));
   }
 
-  // OpenCode Go 要求稳定的会话 ID；同时覆盖不执行 hook 的字幕请求。
+  // OpenCode Go 要求稳定的会话 ID。
   // 自定义请求头大小写不敏感，保留用户显式配置的值。
   if (
     apiType === OPT_TRANS_OPENCODEGO &&
@@ -723,7 +504,7 @@ export const genTransReq = async ({ reqHook, renderedPrompts, ...args }) => {
   }
 
   // 执行 request hook
-  if (reqHook?.trim() && !events) {
+  if (reqHook?.trim()) {
     let hookResult;
     try {
       const req = {
@@ -740,7 +521,6 @@ export const genTransReq = async ({ reqHook, renderedPrompts, ...args }) => {
           defaultSystemPrompt,
           defaultSystemPromptXml,
           defaultSystemPromptLines,
-          defaultSubtitlePrompt,
           defaultNobatchPrompt,
           defaultNobatchUserPrompt,
           req,
@@ -1497,349 +1277,3 @@ async function* handleTranslateStreamInternal(
     }
   }
 }
-
-/**
- * 执行字幕断句与字幕翻译请求。
- *
- * @param {Object} params 字幕请求参数。
- * @param {Array<Object>} params.events 当前字幕分块内的原始事件列表。
- * @param {string} params.from 源语言代码。
- * @param {string} params.to 目标语言代码。
- * @param {Object} params.apiSetting 字幕断句所使用的 API 配置。
- * @param {Object} [params.docInfo] 页面标题、描述和 AI 摘要等上下文。
- * @param {Function} [params.onSubtitleChunk] 流式解析到完整字幕句子时触发的回调。
- * @param {AbortSignal} [params.signal] 调用方生命周期取消信号，会下传到 fetch/fetchStream。
- * @returns {Promise<Array<Object>>} 完整字幕句子数组。
- */
-export const handleSubtitle = async (options) => {
-  const task = startLogTask("subtitle", {
-    serviceId: options.apiSetting.apiSlug,
-    count: options.events?.length,
-  });
-  try {
-    if (!options.apiSetting.provider) {
-      const result = await handleNativeSubtitle(options);
-      task.finish();
-      return result;
-    }
-    const { segmentPlugin } = await import("../providers/sceneAdapter");
-    const result = await segmentPlugin(options.events, {
-      ...options,
-      nativeOptions: options,
-      instructions: options.apiSetting.subtitlePrompt,
-      context: options.docInfo?.summary,
-    });
-    task.finish();
-    return result;
-  } catch (error) {
-    task.finish(error);
-    throw error;
-  }
-};
-
-export const handleNativeSubtitle = async ({
-  events,
-  from,
-  to,
-  apiSetting,
-  docInfo,
-  previousCues,
-  onSubtitleChunk,
-  signal,
-}) => {
-  if (
-    apiSetting.provider &&
-    apiSetting.provider.implementation?.kind !== "native"
-  ) {
-    const { segmentPlugin } = await import("../providers/sceneAdapter");
-    return segmentPlugin(events, {
-      apiSetting,
-      from,
-      to,
-      signal,
-      instructions: apiSetting.subtitlePrompt,
-      context: docInfo?.summary,
-      docInfo,
-    });
-  }
-  const { apiType, fetchInterval, fetchLimit, httpTimeout, useStream } =
-    apiSetting;
-  const enableStream =
-    Boolean(onSubtitleChunk) &&
-    useStream !== false &&
-    getBuiltinServiceDefinition(apiType)?.supportsSubtitleCallbackStream;
-
-  const [input, init] = await genTransReq({
-    ...apiSetting,
-    // 字幕流式只在调用方显式消费句子分块时开启，避免普通完整响应路径误把 SSE 当 JSON 解析。
-    useStream: enableStream,
-    events,
-    from,
-    to,
-    fromLang: from,
-    toLang: to,
-    docInfo,
-    ...(previousCues?.length && { previousCues }),
-  });
-
-  if (enableStream) {
-    try {
-      const subtitles = await handleSubtitleStreamInternal(input, init, {
-        events,
-        apiType,
-        fetchInterval,
-        fetchLimit,
-        httpTimeout,
-        fromLang: from,
-        onSubtitleChunk,
-        signal,
-      });
-      if (subtitles?.length) {
-        return subtitles;
-      }
-    } catch (err) {
-      if (err?.name === "AbortError") {
-        throw err;
-      }
-      logger
-        .child("translation")
-        .warn("subtitle stream failed, fallback to non-stream", err);
-    }
-
-    return handleNativeSubtitle({
-      events,
-      from,
-      to,
-      apiSetting: { ...apiSetting, useStream: false },
-      docInfo,
-      signal,
-    });
-  }
-
-  const res = await fetchData(input, init, {
-    useCache: false,
-    usePool: true,
-    fetchInterval,
-    fetchLimit,
-    httpTimeout,
-    signal,
-  });
-  if (!res) {
-    logger.child("translation").info("subtitle got empty response");
-    return [];
-  }
-
-  return parseNativeSubtitleResponse(
-    res,
-    { apiSetting, events, from, to, docInfo, signal },
-    { parseSTRes, genTransReq, fetchData }
-  );
-};
-
-/**
- * 处理字幕断句的 SSE 流式响应。
- *
- * @param {string} input 请求地址。
- * @param {Object} init Fetch 初始化参数。
- * @param {Object} options 流式解析上下文。
- * @param {Array<Object>} options.events 当前字幕事件列表，用于把 s/e 索引映射回时间轴。
- * @param {string} options.apiType 翻译接口类型。
- * @param {number} options.fetchInterval 请求池间隔。
- * @param {number} options.fetchLimit 请求池并发限制。
- * @param {number} options.httpTimeout 请求超时时间。
- * @param {string} options.fromLang 源语言，用于按语言规则重建字幕原文。
- * @param {Function} options.onSubtitleChunk 新句子完成时触发的回调。
- * @param {AbortSignal} options.signal 取消信号。
- * @returns {Promise<Array<Object>>} 最终完整字幕数组。
- */
-async function handleSubtitleStreamInternal(
-  input,
-  init,
-  {
-    events,
-    apiType,
-    fetchInterval,
-    fetchLimit,
-    httpTimeout,
-    fromLang,
-    onSubtitleChunk,
-    signal,
-  }
-) {
-  const parser = createStreamingSubtitleParser(events, { fromLang });
-  let fullContent = "";
-  const emitted = [];
-  const emittedKeys = new Set();
-
-  const appendSubtitles = (subtitles, isFinal = false) => {
-    const fresh = [];
-    for (const subtitle of subtitles || []) {
-      const key = `${subtitle._si}:${subtitle._ei}`;
-      if (emittedKeys.has(key)) continue;
-      emittedKeys.add(key);
-      emitted.push(subtitle);
-      fresh.push(subtitle);
-    }
-
-    if (fresh.length) {
-      // 只有完整句子对象闭合后才上抛，避免半句字幕污染播放器时间轴。
-      onSubtitleChunk({ subtitles: fresh, isFinal });
-    }
-  };
-
-  for await (const rawData of fetchStream(input, init, {
-    useCache: false,
-    usePool: true,
-    fetchInterval,
-    fetchLimit,
-    httpTimeout,
-    signal,
-  })) {
-    if (signal?.aborted) {
-      throw new DOMException("The operation was aborted.", "AbortError");
-    }
-
-    try {
-      const json = JSON.parse(rawData);
-      const delta = getStreamDelta(json, apiType);
-      if (!delta) continue;
-
-      fullContent += delta;
-      appendSubtitles(parser.write(delta), false);
-    } catch (error) {
-      if (error?.isAIStreamTerminal) throw error;
-      // 单个 SSE 分片异常不终止整条字幕流，等待后续分片或最终兜底解析补齐。
-    }
-  }
-
-  appendSubtitles(parser.end(), false);
-
-  const finalSubtitles = parseSTRes(fullContent, events, fromLang);
-  appendSubtitles(finalSubtitles, true);
-
-  return finalSubtitles?.length
-    ? finalSubtitles
-    : emitted.sort((a, b) => a.start - b.start);
-}
-
-/**
- * 上下文摘要
- * @param {*} param0
- * @returns
- */
-
-export const handleSummarize = async (options) => {
-  if (!options.apiSetting.provider) return handleNativeSummarize(options);
-  const { invokeTextScene } = await import("../providers/sceneAdapter");
-  return invokeTextScene(
-    options.apiSetting,
-    "summarize",
-    {
-      text: options.transcript,
-      language: options.to || "zh-CN",
-      instructions: options.prompt?.systemPrompt ?? "",
-      userPrompt: options.prompt?.userPrompt ?? "",
-      context: [options.title, options.description].filter(Boolean).join("\n"),
-      document: {
-        title: options.title || "",
-        description: options.description || "",
-      },
-    },
-    { signal: options.signal, nativeOptions: options }
-  );
-};
-
-export const handleNativeSummarize = async ({
-  title,
-  description,
-  transcript,
-  apiSetting,
-  prompt,
-  to = "zh-CN",
-  signal,
-}) => {
-  if (
-    apiSetting.provider &&
-    apiSetting.provider.implementation?.kind !== "native"
-  ) {
-    const { invokeTextScene } = await import("../providers/sceneAdapter");
-    return invokeTextScene(
-      apiSetting,
-      "summarize",
-      {
-        text: transcript,
-        language: to,
-        instructions: prompt?.systemPrompt ?? "",
-        userPrompt: prompt?.userPrompt ?? "",
-        context: [title, description].filter(Boolean).join("\n"),
-        document: { title: title || "", description: description || "" },
-      },
-      { signal }
-    );
-  }
-  const { apiType, fetchInterval, fetchLimit, httpTimeout } = apiSetting;
-
-  // 1. Chrome 内置 AI (Summarizer API)
-  if (apiType === OPT_TRANS_BUILTINAI) {
-    const context = [title, description].filter(Boolean).join("\n");
-    let summary = "";
-    let err = "";
-
-    if (isExt && !isBg()) {
-      const res = await sendBgMsg(MSG_BUILTINAI_SUMMARIZE, {
-        text: transcript,
-        options: { context: context || undefined },
-      });
-      summary = res?.[0] || "";
-      err = res?.[1] || "";
-    } else {
-      const [sum, error] = await chromeSummarize({
-        text: transcript,
-        options: { context: context || undefined },
-      });
-      summary = sum;
-      err = error;
-    }
-
-    if (err) {
-      logger.child("translation").warn("handleSummarize:builtinAI error", err);
-      throw new Error(err);
-    }
-    return (summary || "").trim();
-  }
-
-  // 按原始模板对选择默认值，再单次展开摘要支持的占位符。
-  const renderSummary = (template) =>
-    renderTemplate(template, { title, description, transcript, to });
-  const pair = resolveSummaryPrompt(apiSetting, prompt);
-  const userPrompt = renderSummary(pair.userPrompt);
-  const systemPrompt = renderSummary(pair.systemPrompt);
-  assertPromptMessages(systemPrompt, userPrompt);
-
-  // 2. 网络大模型与自定义接口
-  const [input, init] = await genTransReq({
-    ...apiSetting,
-    // 字幕上下文总结需要一次性文本结果，不能继承段落翻译的流式输出设置。
-    useStream: false,
-    texts: [""],
-    from: "auto",
-    to: to || "en",
-    fromLang: "auto",
-    toLang: to || "en",
-    useBatchFetch: false,
-    renderedPrompts: { systemPrompt, userPrompt },
-  });
-
-  const res = await fetchData(input, init, {
-    useCache: false,
-    usePool: true,
-    fetchInterval,
-    fetchLimit,
-    httpTimeout,
-    signal,
-  });
-
-  if (!res) return "";
-
-  return parseNativeSummaryResponse(res, apiType);
-};

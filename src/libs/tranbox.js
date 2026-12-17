@@ -17,11 +17,7 @@ function resolvePromptProps(props = {}) {
   );
   return {
     ...props,
-    transApis: resolveApiPromptList(
-      transApis,
-      props.prompts,
-      props.subtitleSetting
-    ),
+    transApis: resolveApiPromptList(transApis, props.prompts),
   };
 }
 

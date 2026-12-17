@@ -1,18 +1,6 @@
 import { translationOptions } from "./defaultPrompts";
-import {
-  DEFAULT_SUMMARY_PROMPT,
-  PROMPT_CATEGORY_SUMMARY,
-  findPromptBySlug,
-} from "../config/prompt";
 
 export const structuredTestSamples = Object.freeze({
-  segmentSubtitle: {
-    items: [
-      { id: "0", text: "Hello", start: 0, end: 1 },
-      { id: "1", text: "world", start: 1, end: 2 },
-    ],
-    targetLanguage: "zh-CN",
-  },
   evaluate: {
     state: "Hello world",
     questions: {
@@ -57,12 +45,7 @@ function testPromptPair(api, systemKey, userKey, targetSystemKey) {
   };
 }
 
-export function applyTestPrompt(
-  capability,
-  input,
-  api,
-  { prompts = [], subtitleSetting = {} } = {}
-) {
+export function applyTestPrompt(capability, input, api) {
   if (capability === "translate")
     return {
       ...input,
@@ -80,19 +63,6 @@ export function applyTestPrompt(
       ...input,
       ...testPromptPair(api, "dictPrompt", "dictUserPrompt", "instructions"),
     };
-  if (capability === "summarize") {
-    const scene = findPromptBySlug(prompts, subtitleSetting.summaryPromptSlug);
-    const prompt =
-      (scene?.category === PROMPT_CATEGORY_SUMMARY && scene) ||
-      DEFAULT_SUMMARY_PROMPT;
-    return {
-      ...input,
-      instructions: prompt.systemPrompt ?? "",
-      userPrompt: prompt.userPrompt ?? "",
-    };
-  }
-  if (capability === "segmentSubtitle")
-    return { ...input, instructions: api.subtitlePrompt || undefined };
   if (capability === "parseImage" && api.vlmPrompt)
     return {
       ...input,

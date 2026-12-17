@@ -1,6 +1,6 @@
 /**
  * @file setting.js
- * @description 应用默认全局设置定义模块。定义快捷键、默认输入框即时翻译规则、划词翻译与词典面板配置、字幕样式及同步 WebDAV 基础结构。
+ * @description 应用默认全局设置定义模块。定义快捷键、默认输入框即时翻译规则、划词翻译与词典面板配置及同步 WebDAV 基础结构。
  */
 
 import { DEFAULT_TRANBOX_FONT_SIZE } from "./tranboxFont";
@@ -13,11 +13,7 @@ import {
   OPT_TRANS_MICROSOFT,
   OPT_LANGS_TO,
 } from "./api";
-import {
-  CURRENT_SETTINGS_VERSION,
-  DEFAULT_SUBTITLE_PROMPT_SLUG,
-  PROMPT_MODE_FOLLOW_API,
-} from "./prompt";
+import { CURRENT_SETTINGS_VERSION, PROMPT_MODE_FOLLOW_API } from "./prompt";
 import { GLOBAL_KEY } from "./rules";
 import { defaultServices } from "./defaultServices";
 import {
@@ -176,59 +172,8 @@ export const DEFAULT_TRANBOX_SETTING = {
   aiDictPromptSlug: PROMPT_MODE_FOLLOW_API,
 };
 
-// --- 字幕默认样式属性 ---
-const SUBTITLE_WINDOW_STYLE = `padding: 0.5em 1em;
-background-color: rgba(0, 0, 0, 0.5);
-color: white;
-line-height: 1.3;
-text-shadow: 1px 1px 2px black;
-display: inline-block`; // 字幕外层窗口的 CSS 默认样式
-
-const SUBTITLE_ORIGIN_STYLE = `font-size: clamp(1rem, 2cqw, 3rem);`; // 字幕原文的默认 CSS 样式
-const SUBTITLE_TRANSLATION_STYLE = `font-size: clamp(1rem, 2cqw, 3rem);`; // 字幕译文的默认 CSS 样式
-
-export const OPT_ENHANCE_ON = "on";
-export const OPT_ENHANCE_OFF = "off";
-export const OPT_ENHANCE_MOBILE_OFF = "mobile_off"; // 移动端浏览器中默认禁用
-
-// --- 字幕翻译核心配置 ---
-export const DEFAULT_SUBTITLE_SETTING = {
-  enabled: true, // 是否自动开启视频字幕翻译功能
-  apiSlug: OPT_TRANS_MICROSOFT, // 默认的字幕翻译接口
-  segSlug: "-", // 智能 AI 断句/字幕合并的算法选择 ("-" 表示禁用 AI 段落合并)
-  forceSubtitleRetranslate: false, // AI 断句服务与翻译服务不同时，是否强制使用翻译服务重翻译文
-  chunkLength: 1000, // 新配置默认使用更短 AI 分块；已保存的用户值仍由存储配置优先覆盖
-  longSentenceThreshold: 100, // 启用基于标点规则拆分的长句判定字符长度限制
-  useAlgorithmBreaker: "rule", // 字幕断句断行处理器类型 ("rule" 规则断行，"statistical" 基于时间统计特征断行)
-  preTrans: 90, // 字幕翻译提前发送的时长 (毫秒)，防止接口网络延迟导致字幕不同步
-  throttleTrans: 30, // 节流延迟：两次翻译请求的最小时间间隔 (毫秒)
-  // fromLang: "en",
-  toLang: "zh-CN", // 字幕译文的目标语言
-  autoTranslate: true, // 是否在获取并解析视频字幕后立即启动翻译
-  asrApiSlug: "-", // YouTube 音频识别服务，默认不启用
-  youtubeShortsSubtitlePanelWidth: 520,
-  audioCacheLimit: 100, // 音频缓存视频数量上限（0-1000，0 表示不缓存，默认 100）
-  captionCacheLimit: 100, // YouTube 原始字幕及双语字幕的持久化视频数量，0 表示禁用。
-  isBilingual: true, // 字幕是否启用双语对照显示
-  displayOrder: "original-first", // 字幕双语显示顺序：原文在前或译文在前
-  blurTranslation: false, // 是否模糊显示译文 (用于听力/口语训练)
-  skipAd: false, // 是否在识别到 YouTube 广告字幕时进行特殊快进
-  windowStyle: SUBTITLE_WINDOW_STYLE, // 字幕背景及定位样式
-  originStyle: SUBTITLE_ORIGIN_STYLE, // 原文字体大小及字重样式
-  translationStyle: SUBTITLE_TRANSLATION_STYLE, // 译文字体大小样式
-  hoverLookupCloseDelay: 2, // 离开字幕单词后关闭查词面板的延时（秒）
-  hoverLookupMode: OPT_ENHANCE_MOBILE_OFF, // 鼠标悬停到字幕单词上时是否弹出查词面板
-  autoFavWord: false, // 字幕悬停查词成功后是否自动收藏单词
-  showList: OPT_ENHANCE_MOBILE_OFF, // 是否在侧边/右侧显示字幕全文滚动历史面板
-  hideSubtitleButton: false, // 是否隐藏 YouTube 播放器中的字幕功能按钮
-  rememberPosition: false, // 是否记住字幕拖动后的相对位置
-  positionRatio: 0.05, // 字幕底边相对播放器高度的比例
-  aiContextSlug: "-", // 是否为字幕启用智能上下文，以获取更好的代词翻译效果
-  segPromptMode: PROMPT_MODE_FOLLOW_API, // AI 断句提示词来源：接口默认或指定 subtitle prompt
-  segPromptSlug: DEFAULT_SUBTITLE_PROMPT_SLUG, // 指定的 subtitle prompt slug，仅在指定提示词模式下生效
-  summaryApiSlug: "-", // 视频总结服务 ("-" 表示禁用)
-  summaryPromptSlug: "default_video_summary", // 视频总结提示词 slug
-};
+// 字幕翻译默认设置与样式/模式常量已随字幕板块删除，
+// 存量键由 V7 迁移 migrateSubtitleRemoval（libs/storage.js）整键清理。
 
 // 预设配置规则的在线订阅 URL 地址列表 (从服务器拉取全球主流网站的最优适配 CSS 选择器规则)
 export const DEFAULT_SUBRULES_LIST = [
@@ -337,7 +282,6 @@ export const DEFAULT_SETTING = {
   mouseHoverSetting: DEFAULT_MOUSE_HOVER_SETTING, // 鼠标悬浮段落翻译的详细配置
   preInit: true, // 是否在 DOMContentLoaded 之前预先加载核心拦截脚本以加快翻译响应
   transAllnow: false, // 兜底机制：无匹配规则下是否强行全页面立即翻译
-  subtitleSetting: DEFAULT_SUBTITLE_SETTING, // 字幕翻译模块的具体参数设置
   logLevel: LogLevel.INFO.value, // 扩展运行时的全局调试日志级别
   rootMargin: 500, // 滚动翻译机制触发时，段落距离屏幕视口边界的触发高度 (px)
   customStyles: DEFAULT_CUSTOM_STYLES, // 用于个性化译文表现的自定义 CSS 样式规则列表

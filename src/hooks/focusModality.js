@@ -58,27 +58,22 @@ const isEditableTarget = (target) => {
 
 // 扩展自有文档（chrome-extension: / moz-extension: / safari-web-extension:）
 // 整体在作用域内；宿主页面限挂在 .kt-m3-root、.kt-focus-silent-scope
-// （M3Theme 外的自建域，如 FileTranslate）或 .kt-subtitle-menus（字幕菜单，
-// 挂在宿主 YouTube 文档）下的扩展自有 UI。登记义务：新增自建域载体必须把
-// 其根类名追加进下方选择器清单，否则该域内指针静默与模态裁决失效；清单
-// 形态冻结为类名枚举，不实现 register API。
+// （M3Theme 外的自建域，如 FileTranslate）下的扩展自有 UI。登记义务：新增
+// 自建域载体必须把其根类名追加进下方选择器清单，否则该域内指针静默与模态
+// 裁决失效；清单形态冻结为类名枚举，不实现 register API。
 const isExtensionOwnedDocument = (doc) =>
   /-extension:$/.test(doc?.defaultView?.location?.protocol ?? "");
 
 // 生产拓扑把 .kt-m3-root 放在 shadowRoot 内，document 捕获到的 event.target
 // 却重定向为外层 host；只查 host.closest 会漏掉整个扩展 UI。composedPath
 // 同时包含 shadow 内真实节点与 light 侧宿主链，两种挂载形态都可命中各自的根。
-// 字幕菜单挂在宿主 YouTube 文档 #kiss-subtitle-menus（根 div 类
-// kt-subtitle-menus），M3Theme/State 的安装路径均不覆盖该文档，故该挂载点
-// 单独入列。
 const isExtensionUiEvent = (event) => {
   if (isExtensionOwnedDocument(event?.target?.ownerDocument)) return true;
   const path = event?.composedPath?.();
   return (path?.length ? path : [event?.target]).some(
     (node) =>
       typeof node?.closest === "function" &&
-      node.closest(".kt-m3-root, .kt-focus-silent-scope, .kt-subtitle-menus") !=
-        null
+      node.closest(".kt-m3-root, .kt-focus-silent-scope") != null
   );
 };
 
@@ -218,8 +213,7 @@ function handleFocusIn(event) {
 /** 安装模态监听；同一 document 重复调用为幂等空操作。 */
 
 // 持有者计数：install 仍是幂等“确保在场”（机会性安装，如 scriptFocus），
-// retain/release 表“谁在用”。卸载只在计数归零时发生——多域（M3Theme 实例、
-// FileTranslate provider、字幕菜单）共挂同一文档时，任一域离场不得摘掉其他
+// retain/release 表“谁在用”。卸载只在计数归零时发生——多域（如 M3Theme 实例）共挂同一文档时，任一域离场不得摘掉其他
 // 域仍在用的监听。计数按 document 隔离存于 WeakMap，doc 级 GC 不泄漏。
 const holderCounts = new WeakMap();
 

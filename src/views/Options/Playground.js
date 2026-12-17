@@ -12,7 +12,6 @@ import Tab from "@mui/material/Tab";
 import Tabs from "@mui/material/Tabs";
 import Typography from "@mui/material/Typography";
 import TranForm from "../Selection/TranForm";
-import SubtitleSegmentationPlayground from "./SubtitleSegmentationPlayground";
 import TerminologyPlayground from "./TerminologyPlayground";
 import {
   DEFAULT_SETTING,
@@ -55,11 +54,7 @@ export default function Playgound({ initialSettingsReady = true }) {
   useEffect(() => {
     if (searchTarget)
       setActiveTab(
-        searchTarget === "subtitle_segmentation"
-          ? "segmentation"
-          : searchTarget === "terminology_playground"
-            ? "terms"
-            : "translation"
+        searchTarget === "terminology_playground" ? "terms" : "translation"
       );
   }, [searchTarget, navigationKey]);
   const [mergeSingleLineBreaks, setMergeSingleLineBreaks] = useState(false);
@@ -281,13 +276,12 @@ export default function Playgound({ initialSettingsReady = true }) {
     langDetector,
     tranboxSetting,
     prompts,
-    subtitleSetting,
     translateVariants,
     parseLatex,
   } = setting || DEFAULT_SETTING;
   const resolvedTransApis = useMemo(
-    () => resolveApiPromptList(transApis, prompts, subtitleSetting),
-    [prompts, subtitleSetting, transApis]
+    () => resolveApiPromptList(transApis, prompts),
+    [prompts, transApis]
   );
   const translationText = useMemo(
     () => (mergeSingleLineBreaks ? normalizePlaygroundLineBreaks(text) : text),
@@ -317,12 +311,6 @@ export default function Playgound({ initialSettingsReady = true }) {
           aria-controls="kt-playground-translation-panel"
           value="translation"
           label={i18n("playground_text_translation", "文本翻译")}
-        />
-        <Tab
-          id="kt-playground-segmentation-tab"
-          aria-controls="kt-playground-segmentation-panel"
-          value="segmentation"
-          label={i18n("subtitle_segmentation", "字幕断句")}
         />
         <Tab value="terms" label={i18n("terminology_playground", "专业术语")} />
       </Tabs>
@@ -425,20 +413,6 @@ export default function Playgound({ initialSettingsReady = true }) {
                 </Stack>
               </Box>
             }
-          />
-        </Box>
-      )}
-
-      {activeTab === "segmentation" && (
-        <Box
-          id="kt-playground-segmentation-panel"
-          role="tabpanel"
-          aria-labelledby="kt-playground-segmentation-tab"
-        >
-          <SubtitleSegmentationPlayground
-            subtitleSetting={subtitleSetting}
-            transApis={resolvedTransApis}
-            prompts={prompts}
           />
         </Box>
       )}
