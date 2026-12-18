@@ -267,9 +267,103 @@ test("getRenderedVisibleText preserves visible indentation after <br> in pre-wra
   );
 });
 
-test("normalizeRenderedTextNode collapses lone CR to space in pre-line and keeps CRLF as LF", () => {
+test("normalizeRenderedTextNode preserves lone CR as a break in pre-line and keeps CRLF as LF", () => {
   document.body.innerHTML = '<p style="white-space: pre-line"></p>';
   const p = document.querySelector("p");
   p.textContent = "First\rSecond\r\nThird";
-  expect(getRenderedVisibleText(p)).toBe("First Second\nThird");
+  expect(getRenderedVisibleText(p)).toBe("First\nSecond\nThird");
+});
+
+test("normalizeRenderedTextNode folds consecutive spaces and tabs in collapse mode", () => {
+  document.body.innerHTML = "<p>a    b</p><p>c\t\td</p>";
+  expect(getRenderedVisibleText(document.querySelectorAll("p")[0])).toBe("a b");
+  expect(getRenderedVisibleText(document.querySelectorAll("p")[1])).toBe("c d");
+});
+
+test("normalizeRenderedTextNode keeps consecutive spaces in pre and pre-wrap", () => {
+  document.body.innerHTML =
+    '<p style="white-space: pre">a    b</p><p style="white-space: pre-wrap">c\t\td</p>';
+  expect(getRenderedVisibleText(document.querySelectorAll("p")[0])).toBe(
+    "a    b"
+  );
+  expect(getRenderedVisibleText(document.querySelectorAll("p")[1])).toBe(
+    "c\t\td"
+  );
+});
+
+test("normalizeRenderedTextNode folds consecutive spaces in pre-line but keeps breaks", () => {
+  // pre-line 折叠连续可折叠空白、保留换行（CSS 正确语义）。
+  document.body.innerHTML = '<p style="white-space: pre-line"></p>';
+  const p = document.querySelector("p");
+  p.textContent = "a    b\n  c";
+  expect(getRenderedVisibleText(p)).toBe("a b\nc");
+});
+
+test("normalizeRenderedTextNode does not fold non-breaking space", () => {
+  document.body.innerHTML = "<p>a\u00a0b</p>";
+  expect(getRenderedVisibleText(document.querySelector("p"))).toBe("a\u00a0b");
+});
+
+test("getRenderedVisibleText strips leading tab after <br> in collapse mode", () => {
+  document.body.innerHTML = "<p>First<br>\tSecond</p>";
+  expect(getRenderedVisibleText(document.querySelector("p"))).toBe(
+    "First\nSecond"
+  );
+});
+
+test("getRenderedVisibleText keeps leading non-breaking space after <br>", () => {
+  // NBSP（U+00A0）非可折叠空白，<br> 后保留（不破坏 &nbsp;）。
+  document.body.innerHTML = "<p>First<br>\u00a0Second</p>";
+  expect(getRenderedVisibleText(document.querySelector("p"))).toBe(
+    "First\n\u00a0Second"
+  );
+});
+
+test("visitTranslationTargets tolerates a malformed selector without throwing", () => {
+  document.body.innerHTML = "<main><p>Visible</p></main>";
+  const visit = jest.fn();
+  const options = {
+    autoScan: "false",
+    selector: "[",
+    ignoreSelector: "script",
+    isBlock: () => true,
+    hasText: (node) =>
+      Array.from(node.childNodes).some(
+        (child) => child.nodeType === 3 && child.textContent.trim()
+      ),
+    wrapperClass: "kiss-translator-wrapper",
+  };
+  expect(() =>
+    visitTranslationTargets(document.querySelector("main"), options, visit)
+  ).not.toThrow();
+  expect(visit).not.toHaveBeenCalled();
+});
+
+test("visitTranslationTargets still honors a legal selector after a malformed one", () => {
+  document.body.innerHTML = "<main><p>Visible</p><span>Other</span></main>";
+  const visit = jest.fn();
+  const base = {
+    autoScan: "false",
+    ignoreSelector: "script",
+    isBlock: () => true,
+    hasText: (node) =>
+      Array.from(node.childNodes).some(
+        (child) => child.nodeType === 3 && child.textContent.trim()
+      ),
+    wrapperClass: "kiss-translator-wrapper",
+  };
+  expect(() =>
+    visitTranslationTargets(
+      document.querySelector("main"),
+      { ...base, selector: "[" },
+      visit
+    )
+  ).not.toThrow();
+  expect(visit).not.toHaveBeenCalled();
+  visitTranslationTargets(
+    document.querySelector("main"),
+    { ...base, selector: "p" },
+    visit
+  );
+  expect(visit.mock.calls.map(([node]) => node.tagName)).toEqual(["P"]);
 });
