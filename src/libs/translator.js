@@ -118,29 +118,37 @@ function hasFavoriteHighlights(mode) {
   );
 }
 
+// 媒体标签：不计入 keep 容器的「文本原子」；塌缩由 TAGS.REPLACE 完成，
+// 本集只用于占位保留时补偿媒体宽高
+const MEDIA_TAGS = new Set(["IMG", "SVG"]);
+// 需占位保留的文本原子（不含媒体）：驱动 keep 容器递归判定
+const TEXT_ATOM_TAGS = new Set([
+  "ABBR",
+  "CODE",
+  "DFN",
+  "KBD",
+  "OUTPUT",
+  "RP",
+  "RT",
+  "SAMP",
+  "SUB",
+  "SUP",
+  "TIME",
+  "VAR",
+]);
+
 export class Translator {
   // HTML 元素标签分类
   static TAGS = {
     // 强制换行标签
     BREAK_LINE: new Set(["BR", "WBR"]),
     BLOCK: BLOCK_LAYOUT_TAGS,
-    // 需要被作为占位符替换以保持原文格式不被机器翻译破坏的复杂标签
-    REPLACE: new Set([
-      "ABBR",
-      "CODE",
-      "DFN",
-      "IMG",
-      "KBD",
-      "OUTPUT",
-      "RP",
-      "RT",
-      "SAMP",
-      "SUB",
-      "SUP",
-      "SVG",
-      "TIME",
-      "VAR",
-    ]),
+    // 需要被作为占位符替换以保持原文格式不被机器翻译破坏的复杂标签（媒体 ∪ 文本原子）
+    REPLACE: new Set([...TEXT_ATOM_TAGS, ...MEDIA_TAGS]),
+    // 媒体标签集合：不计入文本原子；占位保留时补偿宽高
+    MEDIA: MEDIA_TAGS,
+    // 文本原子集合：计入 keep 容器原子判定
+    TEXT_ATOM: TEXT_ATOM_TAGS,
     // 需要被包装翻译的行内样式或逻辑标签
     WARP: new Set([
       "A",
@@ -316,6 +324,9 @@ export class Translator {
   #requestTerminologySnapshots = new Map();
   #glossary = {}; // AI词典
   #blockSelectorInvalid = false; // 自定义块级选择器是否已确认无效
+  #ignoreSelectorCheck = { selector: undefined, valid: true }; // 当前规则 ignoreSelector 用户段有效性缓存（按选择器原文键，串变即自失效）
+  #rootsSelectorCheck = { selector: undefined, valid: true }; // rootsSelector 用户段语法缓存（按串键，畸形回退 body）
+  #selectorCheck = { selector: undefined, valid: true }; // 手动目标 selector 语法缓存（按串键，畸形视为空）
   #textClass = {}; // 译文样式class
   #textSheet = null; // CSSStyleSheet 实例（Firefox 内容脚本中不可用时为 null）
   #textStylesRaw = ""; // 原始 CSS 文本（Firefox adoptedStyleSheets 回退备用）
@@ -461,7 +472,7 @@ export class Translator {
   #boundCancelMouseHold = null; // 取消按住状态的绑定函数
   #mouseHoldSuppressClick = false; // 本次按住翻译成功后是否阻止松开时的点击
   #mouseHoldSuppressContextMenu = false; // 本次右键按住翻译成功后是否屏蔽原生右键菜单
-  #mouseHoldSuppressMenuToken = 0; // 菜单屏蔽标记的代次，防止过期兜底定时器清掉新一轮的标记
+  #mouseHoldSuppressMenuToken = 0; // 菜单屏蔽标记的代次，防止过期兜底定时器清掉下一次按下的标记
   #mouseHoldPreventClickEnabled = false; // 本次按住是否启用“阻止点击跳转”
   #mouseHoldInteractive = false; // 按住起点是否位于链接/按钮等可交互元素上
   #mouseHoldRevertContext = null; // 本次按住实际切换了什么（用于被浏览器手势接管后反向撤回）
@@ -678,12 +689,72 @@ export class Translator {
       selectors.push(Translator.BUILTIN_IGNORE_SELECTOR);
     }
 
+    // 用户段经语法校验后才拼入组合串；畸形串丢弃用户段、保留内置段
     const userSelector = rule.ignoreSelector?.trim();
-    if (userSelector) {
+    if (userSelector && this.#isValidIgnoreSelector(userSelector)) {
       selectors.push(userSelector);
     }
 
     return selectors.join(", ");
+  }
+
+  // 校验用户自定义 ignoreSelector 用户段：按选择器原文单槽缓存布尔结果，合法串零重复解析；
+  // 畸形串丢弃并单次告警。选择器语法有效性只取决于串本身，故按串键缓存恒正确、无需复位。
+  #isValidIgnoreSelector(selector) {
+    if (this.#ignoreSelectorCheck.selector === selector) {
+      return this.#ignoreSelectorCheck.valid;
+    }
+    let valid = true;
+    try {
+      const probe =
+        document?.documentElement ?? document?.createElement?.("div");
+      probe.matches(selector);
+    } catch (err) {
+      valid = false;
+      logger.child("translator").warn("invalid ignoreSelector", err);
+    }
+    this.#ignoreSelectorCheck = { selector, valid };
+    return valid;
+  }
+
+  // 用户可配置选择器字段的统一语法校验：按字段单槽缓存，串变即自失效。
+  #isValidSelectorField(field, selector, cache) {
+    if (cache.selector === selector) return cache.valid;
+    let valid = true;
+    if (selector) {
+      try {
+        const probe =
+          document?.documentElement ?? document?.createElement?.("div");
+        probe.matches(selector);
+      } catch (err) {
+        valid = false;
+        logger.child("translator").warn(`invalid ${field}`, err);
+      }
+    }
+    cache.selector = selector;
+    cache.valid = valid;
+    return valid;
+  }
+
+  // rootsSelector：畸形回退 body（全页扫描），合法原样返回。
+  #validatedRootsSelector(rule = this.#rule) {
+    const raw = rule.rootsSelector?.trim() || "body";
+    return this.#isValidSelectorField(
+      "rootsSelector",
+      raw === "body" ? undefined : raw,
+      this.#rootsSelectorCheck
+    )
+      ? raw
+      : "body";
+  }
+
+  // 手动目标 selector：畸形视为空（不扫描），合法原样返回。
+  #validatedSelector(rule = this.#rule) {
+    const raw = rule.selector?.trim();
+    if (!raw) return "";
+    return this.#isValidSelectorField("selector", raw, this.#selectorCheck)
+      ? raw
+      : "";
   }
 
   // 行内可见文本的统一跳过口径（#getSourceText 与句拆 textLength/句末
@@ -715,6 +786,15 @@ export class Translator {
   #getSourceText(node) {
     if (isInNonContent(node) || this.#isKissIgnoredNode(node)) return "";
     return getInlineVisibleText(node, (element) =>
+      this.#isInlineContentSkipped(element)
+    );
+  }
+
+  // 长度/切句/无效判定用的测量文本：与 #serializeForTranslation 的折叠口径同源，
+  // 避免 raw 源码换行被计入长度而与实际送翻载荷分叉。
+  #getMeasuredText(node) {
+    if (isInNonContent(node) || this.#isKissIgnoredNode(node)) return "";
+    return getRenderedVisibleText(node, (element) =>
       this.#isInlineContentSkipped(element)
     );
   }
@@ -1206,7 +1286,7 @@ export class Translator {
 
     // 查找根节点并扫描
     document
-      .querySelectorAll(this.#rule.rootsSelector || "body")
+      .querySelectorAll(this.#validatedRootsSelector())
       .forEach((root) => {
         this.#startObserveRoot(root);
       });
@@ -1843,7 +1923,7 @@ export class Translator {
   #hasHoldTranslatableText(node) {
     if (!Translator.isElement(node)) return false;
     if (this.#processedNodes.has(node)) return true;
-    return !this.#isInvalidText(this.#getSourceText(node));
+    return !this.#isInvalidText(this.#getMeasuredText(node));
   }
 
   // 记住本次按住的翻译目标，供被浏览器手势接管后反向撤回
@@ -1911,7 +1991,7 @@ export class Translator {
   // 鼠标按键按下：等待设定的延迟后触发翻译/还原
   #handleMouseHoldDown(event) {
     if (event.button !== this.#getMouseHoldButton()) return;
-    // 新的一次按下先结束上一轮状态：上一次按住的 mouseup 可能已经丢失
+    // 新的一次按下先结束前一次按下的状态：上一次按住的 mouseup 可能已经丢失
     // （浏览器手势/窗口外松开），残留的屏蔽标记会吞掉下面输入框的右键菜单
     this.#cancelMouseHold();
     this.#clearHoldMenuSuppression();
@@ -1946,7 +2026,7 @@ export class Translator {
     this.#mouseHoldStartX = event.clientX;
     this.#mouseHoldStartY = event.clientY;
     this.#mouseHoldDownTarget = target;
-    // 新的一次按下开始，上一轮用于撤回的上下文作废
+    // 新的一次按下开始，前一次按下用于撤回的上下文作废
     this.#mouseHoldRevertContext = null;
     this.#mouseHoldMenuFiredWhilePressing = false;
     this.#mouseHoldMovedBeforeTrigger = false;
@@ -2531,7 +2611,7 @@ export class Translator {
         // 超大容器继续下钻到子单元，不把隐藏内容或已渲染的译文计入上限。
         const isOversized =
           !this.#processedNodes.has(node) &&
-          this.#getSourceText(node).trim().length > maxLength;
+          this.#getMeasuredText(node).trim().length > maxLength;
         if (!isOversized) {
           units.push(node);
         }
@@ -2936,6 +3016,7 @@ export class Translator {
     const isForcedBlock = (node) => this.#matchesBlockSelector(node, rule);
     return {
       ...rule,
+      selector: this.#validatedSelector(rule),
       ignoreSelector,
       getLayout: readLayout,
       isBlock: (node) =>
@@ -2958,7 +3039,7 @@ export class Translator {
     const options = this.#targetOptions(rule);
     const targets = new Set();
     const roots = Array.from(
-      document.querySelectorAll(rule.rootsSelector || "body")
+      document.querySelectorAll(this.#validatedRootsSelector(rule))
     );
     roots.forEach((root) =>
       visitTranslationTargets(root, options, (node) => {
@@ -2976,7 +3057,7 @@ export class Translator {
   ruleRangeContext(rule = this.#rule) {
     return {
       roots: Array.from(
-        document.querySelectorAll(rule.rootsSelector || "body")
+        document.querySelectorAll(this.#validatedRootsSelector(rule))
       ),
       ignoreSelector: this.#getIgnoreSelector(rule),
     };
@@ -3035,7 +3116,7 @@ export class Translator {
 
     if (options.valid && !options.valid()) return;
     // Invalid sources must not become processed/restorable hold targets.
-    const sourceText = this.#getSourceText(node);
+    const sourceText = this.#getMeasuredText(node);
     if (this.#isInvalidText(sourceText)) return;
     if (
       this.#rule.highlightWords === OPT_HIGHLIGHT_WORDS_BOTH &&
@@ -3406,13 +3487,13 @@ export class Translator {
 
     [...parentNode.childNodes].forEach((node) => {
       if (this.#getParagraphAuxiliaryRole(node)) return;
-      // 文本长度与句末判断同 #getSourceText 过滤口径：元素子节点统一走
-      // getInlineVisibleText（auxiliary + 共享跳过谓词），KISS UI / 忽略
-      // 元素（含无元素子级的叶子元素）文本不计数、不参与句末判断；文本
-      // 节点维持 textContent 原状。
+      // 文本长度与句末判断同送翻载荷的折叠口径：元素子节点统一走
+      // getRenderedVisibleText（normalized 变体，auxiliary + 共享跳过谓词），
+      // KISS UI / 忽略元素（含无元素子级的叶子元素）文本不计数、不参与句末
+      // 判断；文本节点维持 textContent 原状。
       const text =
         node.nodeType === Node.ELEMENT_NODE
-          ? getInlineVisibleText(
+          ? getRenderedVisibleText(
               node,
               (element) =>
                 Boolean(this.#getParagraphAuxiliaryRole(element)) ||
@@ -3487,18 +3568,20 @@ export class Translator {
     if (this.#rule.autoScan === "true") return this.#isBlockNode(node);
     // Selected descendants are separate units in manual mode too. Their
     // enclosing cards can move without changing the selected source.
-    return (
-      node.matches?.(this.#rule.selector) ||
-      Boolean(node.querySelector(this.#rule.selector))
-    );
+    const selector = this.#validatedSelector();
+    if (!selector) return false;
+    return node.matches?.(selector) || Boolean(node.querySelector(selector));
   }
 
   // Only inline keep elements may bypass configurable ignores inside a paragraph.
   #isKeptInline(node, rule = this.#rule, readLayout = getNodeLayout) {
     if (!Translator.isElement(node)) return false;
+    const selector = rule.keepSelector;
+    // 规则合并后可能没有需要保留的元素，避免遍历时反复匹配空选择器并抛异常。
+    if (typeof selector !== "string" || !selector.trim()) return false;
     try {
       return (
-        node.matches(rule.keepSelector) &&
+        node.matches(selector) &&
         !node.matches(NON_CONTENT_SELECTOR) &&
         !this.#isKissIgnoredNode(node) &&
         !["hidden", "block"].includes(readLayout(node)) &&
@@ -3507,7 +3590,7 @@ export class Translator {
     } catch (err) {
       logger
         .child("translator")
-        .warn("keepSelector match error", rule.keepSelector, err);
+        .warn("keepSelector match error", selector, err);
       return false;
     }
   }
@@ -3546,52 +3629,9 @@ export class Translator {
     if (Translator.TAGS.BREAK_LINE.has(node.nodeName?.toUpperCase()))
       return true;
     if (this.#rule.autoScan === "true") return this.#isBlockNode(node);
-    return Boolean(
-      node.matches?.(this.#rule.selector) ||
-        node.querySelector?.(this.#rule.selector)
-    );
-  }
-
-  // 判断行内 <a> 是否仅包含保留的行内后代（如 <a><code>...</code></a> 或
-  // <a><span><code>...</code></span></a>），且不含任何待翻译的非空白文本。
-  #isKeptOnlyInlineLink(node) {
-    if (
-      !Translator.isElement(node) ||
-      node.tagName?.toUpperCase() !== "A" ||
-      ["hidden", "block"].includes(getNodeLayout(node)) ||
-      this.#matchesBlockSelector(node)
-    ) {
-      return false;
-    }
-
-    let hasKeptDescendant = false;
-    const walk = (parent) => {
-      for (const child of parent.childNodes) {
-        if (child.nodeType === Node.TEXT_NODE) {
-          if (child.textContent.trim()) return false;
-          continue;
-        }
-        if (child.nodeType !== Node.ELEMENT_NODE || isInlineHidden(child)) {
-          continue;
-        }
-        const role = this.#getContentRole(child);
-        if (role === "skip") continue;
-        if (role === "keep") {
-          hasKeptDescendant = true;
-          continue;
-        }
-        if (
-          Translator.TAGS.BREAK_LINE.has(child.tagName?.toUpperCase()) ||
-          this.#isBlockNode(child)
-        ) {
-          return false;
-        }
-        if (!walk(child)) return false;
-      }
-      return true;
-    };
-
-    return walk(node) && hasKeptDescendant;
+    const selector = this.#validatedSelector();
+    if (!selector) return false;
+    return Boolean(node.matches?.(selector) || node.querySelector?.(selector));
   }
 
   // 判断序列化后的文本在去除富文本包装标签和替换占位符后是否已无待翻译文本
@@ -4109,7 +4149,7 @@ export class Translator {
       // 流式 Chunk 回调函数
       const onStreamChunk = isStreamRender
         ? (chunk) => {
-            // 防过期控制，若本轮翻译请求已因用户点击关闭或被新请求覆盖，则立刻抛弃
+            // 防过期控制，若当前翻译请求已因用户点击关闭或被新请求覆盖，则立刻抛弃
             if (this.#runId !== currentRunId) return;
             // 容器已被还原移除时同样停止流式写入，避免向脱离文档的节点空转渲染
             if (!wrapper.isConnected || (options.valid && !options.valid()))
@@ -4681,6 +4721,46 @@ overflow-wrap: anywhere !important;`;
     }
   }
 
+  // 容器判定：递归前确认节点内部存在「文本原子」（TAGS.REPLACE 且非 IMG/SVG 媒体）
+  // 与经 translate 角色可达的正文，两者皆满足才允许逐层递归。
+  // 正文可能位于嵌套的普通 span 内而非节点直接文本子节点，故不可按「直接文本子节点」粗判。
+  // skip 子树不下探、不计入原子；REPLACE 支先于 keep 支判定，故 keep 角色的原子
+  // （默认 keepSelector 含 code/cite）仍计为原子，只有非 REPLACE 的 keep 子树不下探、不计。
+  #hasProtectedAtomAndTranslatableText(node) {
+    if (!Translator.isElement(node)) return false;
+    let sawAtom = false;
+    let sawTranslatable = false;
+    const walk = (element) => {
+      for (const child of element.childNodes) {
+        if (child.nodeType === Node.TEXT_NODE) {
+          if (child.textContent.trim()) sawTranslatable = true;
+          continue;
+        }
+        if (!Translator.isElement(child)) continue;
+        // tagName 大小写归一：SVG 命名空间返回小写局部名（"svg"），不归一会使其漏过
+        // REPLACE——既不会被塌缩为媒体占位，还会被下探并把内部文本计为可翻正文
+        const childTag = child.tagName?.toUpperCase();
+        let role = "translate";
+        try {
+          role = this.#getContentRole(child);
+        } catch {
+          continue; // 保守：不下探、不计（纵深防御；#getContentRole 委托的判定已各自捕获）
+        }
+        if (role === "skip") continue; // 被忽略或隐藏的整棵子树不下探、不计入原子
+        if (Translator.TAGS.REPLACE.has(childTag)) {
+          if (Translator.TAGS.TEXT_ATOM.has(childTag)) {
+            sawAtom = true; // 文本原子（代码/下标等）；媒体不计入原子
+          }
+          continue; // 原子子树整体保留，不下探
+        }
+        if (role === "keep") continue; // 非 REPLACE 的 keep 子树不下探、不计（原子已在上支判定）
+        walk(child);
+      }
+    };
+    walk(node);
+    return sawAtom && sawTranslatable;
+  }
+
   // 处理节点转为翻译字符串
   #serializeForTranslation(nodes, termsStyle, terminology, placeholderConfig) {
     const preserveFavoriteHighlights =
@@ -4761,14 +4841,21 @@ overflow-wrap: anywhere !important;`;
           ).join("");
         }
 
-        const keptInline =
-          contentRole === "keep" || this.#isKeptOnlyInlineLink(node);
+        const keptInline = contentRole === "keep";
 
+        // 仅锚点 keep 且含受保护原子、自身有可翻正文时改为递归：正文送翻、原子作占位、外壳由 WARP 还原。
+        // 非锚点 keep（cite/math/.math/.MathJax 及自定义行内）保持整体塌缩，不拆分其内部原子。
+        const keepContainer =
+          keptInline &&
+          this.#rule.hasRichText === "true" &&
+          node.tagName?.toUpperCase() === "A" &&
+          this.#hasProtectedAtomAndTranslatableText(node);
+
+        // 塌缩判定统一用大写归一 tagName：SVG 命名空间局部名为小写，不归一会漏塌缩
         if (
           (this.#rule.hasRichText === "true" &&
-            Translator.TAGS.REPLACE.has(node.tagName)) ||
-          keptInline ||
-          // node.matches(this.#ignoreSelector) ||
+            Translator.TAGS.REPLACE.has(node.tagName?.toUpperCase())) ||
+          (keptInline && !keepContainer) ||
           !node.textContent.trim()
         ) {
           const serializedNode = cloneWithoutInlineHidden(node);
@@ -4782,10 +4869,7 @@ overflow-wrap: anywhere !important;`;
               .querySelectorAll(`.${Translator.KISS_CLASS.highlight}`)
               .forEach((child) => child.replaceWith(...child.childNodes));
           }
-          if (
-            node.tagName?.toUpperCase() === "IMG" ||
-            node.tagName?.toUpperCase() === "SVG"
-          ) {
+          if (Translator.TAGS.MEDIA.has(node.tagName?.toUpperCase())) {
             const width = node.offsetWidth;
             const height = node.offsetHeight;
             if (width > 0) {
@@ -6065,7 +6149,7 @@ overflow-wrap: anywhere !important;`;
       }
     }
 
-    // 配置变更时清空正则缓存
+    // 配置变更时清空正则缓存（ignoreSelector 用户段校验按选择器原文键缓存、串变即自失效，无需在此复位）
     this.#placeholderCache = null;
     this.#blockSelectorInvalid = false;
 

@@ -2003,6 +2003,390 @@ describe("Translator rule styles", () => {
         expect(document.querySelector("kiss-translator")).toBeNull();
       }
     );
+
+    test("keeps scanning when an ignore selector is malformed", async () => {
+      apiTranslate.mockImplementation(({ text }) =>
+        Promise.resolve({ trText: text, isSame: false })
+      );
+      document.body.innerHTML =
+        '<main id="root"><p>Visible paragraph.</p><p class="ignored">Ignored paragraph.</p></main>';
+      const translator = createTranslator({ ignoreSelector: "[" });
+      expect(translator.previewRule().targets).toHaveLength(2);
+      await flushAsync();
+      const requested = apiTranslate.mock.calls
+        .map(([args]) => args.text)
+        .join(" ");
+      expect(requested).toContain("Visible paragraph.");
+      translator.updateRule({ ignoreSelector: ".ignored" });
+      await flushMutations();
+      expect(translator.rule.ignoreSelector).toBe(".ignored");
+      expect(translator.previewRule().targets).toHaveLength(1);
+    });
+
+    test("keeps dynamic scans safe when a malformed ignore selector persists across an unrelated rule update", async () => {
+      apiTranslate.mockImplementation(({ text }) =>
+        Promise.resolve({ trText: text, isSame: false })
+      );
+      document.body.innerHTML =
+        '<main id="root"><p>First paragraph.</p></main>';
+      const translator = createTranslator({ ignoreSelector: "[" });
+      await flushAsync(); // initial scan drops the malformed user segment
+      // A non-scanning rule change keeps the same selector string, so the cached
+      // degradation persists (cache is keyed by the selector string).
+      translator.updateRule({ transTitle: "true" });
+      // A DOM change drives #findChangeContainer through the ignore getter.
+      document
+        .querySelector("#root")
+        .insertAdjacentHTML("beforeend", "<p>Dynamically added paragraph.</p>");
+      await flushMutations();
+      expect(translator.previewRule().targets.length).toBeGreaterThanOrEqual(1);
+    });
+
+    test("validates a newly invalid ignore selector before rescan cleanup consumes it", async () => {
+      apiTranslate.mockImplementation(({ text }) =>
+        Promise.resolve({ trText: text, isSame: false })
+      );
+      document.body.innerHTML =
+        '<main id="root"><p><span>Visible <b>paragraph</b>.</span></p><p class="ignored">Ignored paragraph.</p></main>';
+      const translator = createTranslator({ ignoreSelector: ".ignored" });
+      await flushAsync();
+      // Switching to a malformed selector triggers rescan; the getter re-validates
+      // the new selector (cache miss on the changed string) at first consumption,
+      // so rescan cleanup keeps using a valid selector.
+      expect(() =>
+        translator.updateRule({ ignoreSelector: "[" })
+      ).not.toThrow();
+      await flushMutations();
+      expect(translator.previewRule().targets).toHaveLength(2);
+    });
+
+    test("rule range context degrades a malformed ignore selector in a preview rule", () => {
+      document.body.innerHTML =
+        '<main id="root"><p>Preview paragraph.</p></main>';
+      const translator = createTranslator({ ignoreSelector: ".ok" });
+      const preview = { ...translator.rule, ignoreSelector: "[" };
+      const { roots, ignoreSelector } = translator.ruleRangeContext(preview);
+      expect(roots.length).toBeGreaterThan(0);
+      expect(() => roots[0].closest(ignoreSelector)).not.toThrow();
+    });
+
+    test("keeps a mouse-hold safe when a rule initializes without a scannable root", async () => {
+      apiTranslate.mockImplementation(({ text }) =>
+        Promise.resolve({ trText: text, isSame: false })
+      );
+      document.body.innerHTML =
+        '<main id="root"><p id="target">Hold target paragraph with enough length to translate</p></main>';
+      const target = document.getElementById("target");
+      document.elementFromPoint = () => target;
+      createTranslator(
+        { rootsSelector: "#not-present", ignoreSelector: "[" },
+        {
+          preInit: true,
+          mouseHoverSetting: {
+            useMouseHover: true,
+            mouseHoverKey: [],
+            mouseHoverKey2: [],
+            mouseHoverKeyHold: true,
+            mouseHoverHoldButton: "right",
+            mouseHoverHoldDelay: 300,
+            mouseHoverSuppressContextMenu: true,
+            mouseHoverTransMode: "paragraph",
+          },
+        }
+      );
+      await flushAsync();
+      expect(() => {
+        target.dispatchEvent(
+          new MouseEvent("mousedown", {
+            bubbles: true,
+            button: 2,
+            clientX: 20,
+            clientY: 20,
+          })
+        );
+        jest.advanceTimersByTime(300);
+      }).not.toThrow();
+      await flushAsync();
+      // 畸形串降级后按住仍正常送翻，扫描不中断
+      expect(apiTranslate).toHaveBeenCalled();
+      expect(
+        apiTranslate.mock.calls.map(([args]) => args.text).join(" ")
+      ).toContain("Hold target paragraph");
+    });
+
+    test("applies a legal ignore selector after a malformed preview rule (cache not cross-contaminated)", async () => {
+      document.body.innerHTML =
+        '<main id="root"><p id="p1">First paragraph.</p><p id="p2" class="ignored">Second paragraph.</p></main>';
+      const translator = createTranslator({ ignoreSelector: ".ignored" });
+      await flushAsync();
+      // 预览一个畸形 ignoreSelector 的外部规则，不得污染当前规则缓存
+      const preview = { ...translator.rule, ignoreSelector: "[" };
+      expect(() => translator.ruleRangeContext(preview)).not.toThrow();
+      // 当前规则仍以 .ignored 生效：p2 命中、p1 不命中
+      const { ignoreSelector } = translator.ruleRangeContext(translator.rule);
+      const p1 = document.getElementById("p1");
+      const p2 = document.getElementById("p2");
+      expect(() => p2.closest(ignoreSelector)).not.toThrow();
+      expect(p2.matches(ignoreSelector)).toBe(true);
+      expect(p1.matches(ignoreSelector)).toBe(false);
+    });
+
+    test("warns once per malformed ignore selector across a scan cycle, not per node", async () => {
+      apiTranslate.mockImplementation(({ text }) =>
+        Promise.resolve({ trText: text, isSame: false })
+      );
+      document.body.innerHTML =
+        '<main id="root"><p>First paragraph here.</p><p>Second paragraph here.</p><p>Third paragraph here.</p></main>';
+      const warnSpy = jest.spyOn(console, "warn").mockImplementation(() => {});
+      try {
+        const translator = createTranslator({ ignoreSelector: "[" });
+        await flushAsync();
+        // 无关更新与动态变更继续消费同一畸形串，命中缓存后不得再次告警。
+        translator.updateRule({ transTitle: "true" });
+        document
+          .querySelector("#root")
+          .insertAdjacentHTML("beforeend", "<p>Fourth paragraph here.</p>");
+        await flushMutations();
+        const invalidWarns = warnSpy.mock.calls.filter((args) =>
+          args.some(
+            (a) => typeof a === "string" && a.includes("invalid ignoreSelector")
+          )
+        ).length;
+        expect(invalidWarns).toBe(1);
+      } finally {
+        warnSpy.mockRestore();
+      }
+    });
+
+    test("validates a legal ignore selector once per distinct string, not per node", async () => {
+      apiTranslate.mockImplementation(({ text }) =>
+        Promise.resolve({ trText: text, isSame: false })
+      );
+      document.body.innerHTML =
+        '<main id="root"><p>First paragraph here.</p><p class="ignored">Second paragraph here.</p><p>Third paragraph here.</p><p class="ignored">Fourth paragraph here.</p><p>Fifth paragraph here.</p></main>';
+      // 语法探针的实参即用户原文串；closest 沿祖先链遍历到 html 时也会触发
+      // documentElement.matches，但那属组合串的正常匹配，故按实参区分语法探针与遍历调用。
+      const matchesSpy = jest.spyOn(document.documentElement, "matches");
+      try {
+        const translator = createTranslator({ ignoreSelector: ".ignored" });
+        await flushAsync();
+        translator.previewRule();
+        translator.ruleRangeContext(translator.rule);
+        const probeCalls = matchesSpy.mock.calls.filter(
+          ([selector]) => selector === ".ignored"
+        );
+        expect(probeCalls).toHaveLength(1);
+      } finally {
+        matchesSpy.mockRestore();
+      }
+    });
+
+    test("degrades a malformed rootsSelector to body during initialization", async () => {
+      apiTranslate.mockImplementation(({ text }) =>
+        Promise.resolve({ trText: text, isSame: false })
+      );
+      document.body.innerHTML =
+        '<main id="root"><p>Visible paragraph.</p></main>';
+      let translator;
+      expect(
+        () => (translator = createTranslator({ rootsSelector: "[" }))
+      ).not.toThrow();
+      expect(translator.previewRule().roots[0]).toBe(document.body);
+      expect(translator.previewRule().targets.length).toBeGreaterThan(0);
+      await flushAsync();
+      expect(apiTranslate).toHaveBeenCalled();
+    });
+
+    test("degrades a malformed rootsSelector in previewRule and ruleRangeContext", () => {
+      document.body.innerHTML =
+        '<main id="root"><p>Visible paragraph.</p></main>';
+      const translator = createTranslator({ rootsSelector: "#root" });
+      const preview = { ...translator.rule, rootsSelector: "[" };
+      expect(() => translator.previewRule(preview)).not.toThrow();
+      const { roots } = translator.ruleRangeContext(preview);
+      expect(roots).toContain(document.body);
+    });
+
+    test("restores a legal rootsSelector after a malformed one (cache keyed by string)", () => {
+      document.body.innerHTML =
+        '<main id="root"><p>First.</p></main><aside id="other"><p>Second.</p></aside>';
+      const translator = createTranslator({ rootsSelector: "[" });
+      expect(translator.previewRule().roots).toContain(document.body);
+      translator.updateRule({ rootsSelector: "#other" });
+      const { roots } = translator.ruleRangeContext(translator.rule);
+      expect(roots).toHaveLength(1);
+      expect(roots[0].id).toBe("other");
+    });
+
+    test("warns once per malformed rootsSelector", async () => {
+      document.body.innerHTML =
+        '<main id="root"><p>Visible paragraph.</p></main>';
+      const warnSpy = jest.spyOn(console, "warn").mockImplementation(() => {});
+      try {
+        const translator = createTranslator({ rootsSelector: "[" });
+        await flushAsync();
+        translator.updateRule({ transTitle: "true" });
+        document
+          .querySelector("#root")
+          .insertAdjacentHTML("beforeend", "<p>Another paragraph.</p>");
+        await flushMutations();
+        const invalidWarns = warnSpy.mock.calls.filter((args) =>
+          args.some(
+            (a) => typeof a === "string" && a.includes("invalid rootsSelector")
+          )
+        ).length;
+        expect(invalidWarns).toBe(1);
+      } finally {
+        warnSpy.mockRestore();
+      }
+    });
+
+    test("degrades a malformed manual selector without throwing during scan", async () => {
+      apiTranslate.mockImplementation(({ text }) =>
+        Promise.resolve({ trText: text, isSame: false })
+      );
+      document.body.innerHTML =
+        '<main id="root"><p>Visible paragraph.</p></main>';
+      const probeSpy = jest.spyOn(document.documentElement, "matches");
+      try {
+        let translator;
+        expect(
+          () =>
+            (translator = createTranslator({
+              autoScan: "false",
+              selector: "[",
+            }))
+        ).not.toThrow();
+        await flushAsync();
+        expect(apiTranslate).not.toHaveBeenCalled();
+        const probeCalls = probeSpy.mock.calls.filter(
+          ([selector]) => selector === "["
+        );
+        expect(probeCalls).toHaveLength(1);
+      } finally {
+        probeSpy.mockRestore();
+      }
+    });
+
+    test("malformed manual selector keeps hold and cleanup safe", async () => {
+      apiTranslate.mockImplementation(({ text }) =>
+        Promise.resolve({ trText: text, isSame: false })
+      );
+      document.body.innerHTML =
+        '<main id="root"><p id="target">Hold target paragraph with enough length to translate</p></main>';
+      const target = document.getElementById("target");
+      document.elementFromPoint = () => target;
+      createTranslator(
+        { autoScan: "false", selector: "[" },
+        {
+          preInit: true,
+          mouseHoverSetting: {
+            useMouseHover: true,
+            mouseHoverKey: [],
+            mouseHoverKey2: [],
+            mouseHoverKeyHold: true,
+            mouseHoverHoldButton: "right",
+            mouseHoverHoldDelay: 300,
+            mouseHoverSuppressContextMenu: true,
+            mouseHoverTransMode: "paragraph",
+          },
+        }
+      );
+      await flushAsync();
+      expect(() => {
+        target.dispatchEvent(
+          new MouseEvent("mousedown", {
+            bubbles: true,
+            button: 2,
+            clientX: 20,
+            clientY: 20,
+          })
+        );
+        jest.advanceTimersByTime(300);
+      }).not.toThrow();
+      await flushAsync();
+      expect(apiTranslate).not.toHaveBeenCalled();
+    });
+
+    test("restores a legal manual selector after a malformed one", () => {
+      document.body.innerHTML =
+        '<main id="root"><p>Visible paragraph.</p></main>';
+      const translator = createTranslator({
+        autoScan: "false",
+        selector: "[",
+      });
+      expect(translator.previewRule().targets).toHaveLength(0);
+      translator.updateRule({ selector: "p" });
+      expect(translator.previewRule().targets).toHaveLength(1);
+      expect(translator.previewRule().targets[0].tagName).toBe("P");
+    });
+
+    test("keeps hold translation working with an empty manual selector", async () => {
+      apiTranslate.mockImplementation(({ text }) =>
+        Promise.resolve({ trText: text, isSame: false })
+      );
+      document.body.innerHTML =
+        '<main id="root"><p id="target">Hold target paragraph with enough length to translate</p></main>';
+      const target = document.getElementById("target");
+      document.elementFromPoint = () => target;
+      createTranslator(
+        { autoScan: "false", selector: "" },
+        {
+          preInit: true,
+          mouseHoverSetting: {
+            useMouseHover: true,
+            mouseHoverKey: [],
+            mouseHoverKey2: [],
+            mouseHoverKeyHold: true,
+            mouseHoverHoldButton: "right",
+            mouseHoverHoldDelay: 300,
+            mouseHoverSuppressContextMenu: true,
+            mouseHoverTransMode: "paragraph",
+          },
+        }
+      );
+      await flushAsync();
+      expect(() => {
+        target.dispatchEvent(
+          new MouseEvent("mousedown", {
+            bubbles: true,
+            button: 2,
+            clientX: 20,
+            clientY: 20,
+          })
+        );
+        jest.advanceTimersByTime(300);
+      }).not.toThrow();
+      await flushAsync();
+      // 空 selector 属合法「手动圈选」语义：门禁放行、分组链不得因空串崩溃。
+      expect(apiTranslate).toHaveBeenCalled();
+    });
+
+    test("warns once per malformed manual selector", async () => {
+      document.body.innerHTML =
+        '<main id="root"><p>Visible paragraph.</p></main>';
+      const warnSpy = jest.spyOn(console, "warn").mockImplementation(() => {});
+      try {
+        const translator = createTranslator({
+          autoScan: "false",
+          selector: "[",
+        });
+        await flushAsync();
+        translator.updateRule({ transTitle: "true" });
+        document
+          .querySelector("#root")
+          .insertAdjacentHTML("beforeend", "<p>Another paragraph.</p>");
+        await flushMutations();
+        const invalidWarns = warnSpy.mock.calls.filter((args) =>
+          args.some(
+            (a) => typeof a === "string" && a.includes("invalid selector")
+          )
+        ).length;
+        expect(invalidWarns).toBe(1);
+      } finally {
+        warnSpy.mockRestore();
+      }
+    });
   });
 
   test.each(["false", "true"])(
@@ -4272,138 +4656,6 @@ describe("Translator rule styles", () => {
       }
     );
 
-    test("translates linked headings containing inline code under DEFAULT_KEEP_SELECTOR while keeping code intact", async () => {
-      apiTranslate.mockImplementation(({ text }) =>
-        Promise.resolve({
-          trText: text
-            .replace("Race in ", "竞态问题发生在 ")
-            .replace(" when loading module", " 加载模块时"),
-          isSame: false,
-        })
-      );
-      document.body.innerHTML =
-        '<main id="root"><h3><a href="/PowerShell/PowerShell/issues/28533"><span>Race in <code>PSSnapInHelpers.AnalyzePSSnapInAssembly</code> when loading module</span></a></h3></main>';
-      createTranslator({
-        autoScan: "false",
-        selector: "h3",
-        hasRichText: "true",
-        keepSelector: DEFAULT_KEEP_SELECTOR,
-      });
-      await flushAsync();
-      expect(apiTranslate).toHaveBeenCalledTimes(1);
-      const requested = apiTranslate.mock.calls[0][0].text;
-      expect(requested).toContain("Race in ");
-      expect(requested).toContain(" when loading module");
-      expect(requested).not.toContain(
-        "PSSnapInHelpers.AnalyzePSSnapInAssembly"
-      );
-      const inner = document.querySelector(`.${Translator.KISS_CLASS.inner}`);
-      expect(inner.querySelector("a")?.getAttribute("href")).toBe(
-        "/PowerShell/PowerShell/issues/28533"
-      );
-      expect(inner.querySelector("a code")?.textContent).toBe(
-        "PSSnapInHelpers.AnalyzePSSnapInAssembly"
-      );
-      expect(inner.textContent).toBe(
-        "竞态问题发生在 PSSnapInHelpers.AnalyzePSSnapInAssembly 加载模块时"
-      );
-    });
-
-    test("preserves code-only inline links as a single atomic placeholder under DEFAULT_KEEP_SELECTOR", async () => {
-      apiTranslate.mockImplementation(({ text }) =>
-        Promise.resolve({
-          trText: text
-            .replace("See ", "参见 ")
-            .replace(" for details.", " 获取详情。"),
-          isSame: false,
-        })
-      );
-      document.body.innerHTML =
-        '<main id="root"><p>See <a href="/docs/foo"><code>Array.map()</code></a> for details.</p></main>';
-      createTranslator({
-        hasRichText: "true",
-        keepSelector: DEFAULT_KEEP_SELECTOR,
-      });
-      await flushAsync();
-      expect(apiTranslate).toHaveBeenCalledTimes(1);
-      const requested = apiTranslate.mock.calls[0][0].text;
-      expect(requested).toBe("See {{1}} for details.");
-      const inner = document.querySelector(`.${Translator.KISS_CLASS.inner}`);
-      expect(inner.querySelector("a")?.getAttribute("href")).toBe("/docs/foo");
-      expect(inner.querySelector("a code")?.textContent).toBe("Array.map()");
-      expect(inner.textContent).toBe("参见 Array.map() 获取详情。");
-    });
-
-    test("preserves code-only inline links (including nested spans) when hasRichText is false", async () => {
-      apiTranslate.mockImplementation(({ text }) =>
-        Promise.resolve({
-          trText: text
-            .replace("See ", "参见 ")
-            .replace(" for details.", " 获取详情。"),
-          isSame: false,
-        })
-      );
-      document.body.innerHTML =
-        '<main id="root"><p>See <a href="/docs/bar"><span><code>Vec&lt;T&gt;</code></span></a> for details.</p></main>';
-      createTranslator({
-        hasRichText: "false",
-        keepSelector: DEFAULT_KEEP_SELECTOR,
-      });
-      await flushAsync();
-      expect(apiTranslate).toHaveBeenCalledTimes(1);
-      expect(apiTranslate.mock.calls[0][0].text).toBe("See {{1}} for details.");
-      const inner = document.querySelector(`.${Translator.KISS_CLASS.inner}`);
-      expect(inner.querySelector("a")?.getAttribute("href")).toBe("/docs/bar");
-      expect(inner.querySelector("a code")?.textContent).toBe("Vec<T>");
-      expect(inner.textContent).toBe("参见 Vec<T> 获取详情。");
-    });
-
-    test("skips standalone code-only links without calling apiTranslate", async () => {
-      document.body.innerHTML =
-        '<main id="root"><ul><li><a href="thread/fn.current.html"><code>thread::current()</code></a></li></ul></main>';
-      createTranslator({
-        hasRichText: "true",
-        keepSelector: DEFAULT_KEEP_SELECTOR,
-      });
-      await flushAsync();
-      expect(apiTranslate).not.toHaveBeenCalled();
-    });
-
-    test("skips standalone wrapped kept-only inline elements without calling apiTranslate", async () => {
-      document.body.innerHTML =
-        '<main id="root"><ul><li><strong><code>thread::current()</code></strong></li></ul></main>';
-      createTranslator({
-        hasRichText: "true",
-        keepSelector: DEFAULT_KEEP_SELECTOR,
-      });
-      await flushAsync();
-      expect(apiTranslate).not.toHaveBeenCalled();
-    });
-
-    test("translates mixed code+text inline links while preserving code and href", async () => {
-      apiTranslate.mockImplementation(({ text }) =>
-        Promise.resolve({
-          trText: text.replace("See ", "参见 ").replace(" modules", " 模块"),
-          isSame: false,
-        })
-      );
-      document.body.innerHTML =
-        '<main id="root"><p>See <a href="#modules"><code>std::*</code> modules</a>.</p></main>';
-      createTranslator({
-        hasRichText: "true",
-        keepSelector: DEFAULT_KEEP_SELECTOR,
-      });
-      await flushAsync();
-      expect(apiTranslate).toHaveBeenCalledTimes(1);
-      const requested = apiTranslate.mock.calls[0][0].text;
-      expect(requested).toContain("modules");
-      expect(requested).not.toContain("std::*");
-      const inner = document.querySelector(`.${Translator.KISS_CLASS.inner}`);
-      expect(inner.querySelector("a")?.getAttribute("href")).toBe("#modules");
-      expect(inner.querySelector("a code")?.textContent).toBe("std::*");
-      expect(inner.textContent).toBe("参见 std::* 模块.");
-    });
-
     test("keeps a link containing code but strips fixed exclusions from its copy", async () => {
       apiTranslate.mockImplementation(({ text }) =>
         Promise.resolve({ trText: text, isSame: false })
@@ -4422,6 +4674,300 @@ describe("Translator rule styles", () => {
         inner.querySelector("[data-kiss-ui], script, textarea")
       ).toBeNull();
       expect(document.querySelector("a.kept [data-kiss-ui]")).not.toBeNull();
+    });
+
+    test("translates the prose of an inline link that contains code", async () => {
+      apiTranslate.mockImplementation(({ text }) =>
+        Promise.resolve({
+          trText: text.replace(/Race in/, "竞态发生于"),
+          isSame: false,
+        })
+      );
+      // 正文嵌套在普通 span 内，非锚点直接子文本
+      document.body.innerHTML =
+        '<main id="root"><h3><a href="https://example.com/issues/1" data-testid="issue-listitem-title-link"><span><span>Race in <code>Foo.bar()</code>: a runspace</span></span></a></h3></main>';
+      createTranslator(); // 默认 keepSelector 继承 DEFAULT_KEEP（含 a:has(code)）
+      await flushAsync();
+      const requested = apiTranslate.mock.calls.map(([a]) => a.text).join(" ");
+      // 链接正文经嵌套 span 送翻，内联代码作为占位符保留
+      expect(requested).toContain("Race in");
+      expect(requested).toContain("a runspace");
+      // 内联代码不得被送翻
+      expect(requested).not.toContain("Foo");
+      const inner = document.querySelector(`.${Translator.KISS_CLASS.inner}`);
+      expect(inner.querySelector("a code").textContent).toBe("Foo.bar()");
+      expect(inner.querySelector("a").getAttribute("href")).toBe(
+        "https://example.com/issues/1"
+      );
+      expect(inner.textContent).toContain("竞态发生于");
+    });
+
+    test("preserves anchor attributes and nested span through WARP reconstruction", async () => {
+      apiTranslate.mockImplementation(({ text }) =>
+        Promise.resolve({ trText: text.replace(/Read/, "阅读"), isSame: false })
+      );
+      document.body.innerHTML =
+        '<main id="root"><h3><a href="https://example.com/t" class="ext" title="T"><span>Read <code>c.js</code> now</span></a></h3></main>';
+      createTranslator(); // DEFAULT_KEEP 含 a:has(code)
+      await flushAsync();
+      const inner = document.querySelector(`.${Translator.KISS_CLASS.inner}`);
+      const a = inner.querySelector("a");
+      expect(a.getAttribute("href")).toBe("https://example.com/t");
+      expect(a.getAttribute("class")).toBe("ext");
+      expect(a.getAttribute("title")).toBe("T");
+      expect(a.querySelector("span code").textContent).toBe("c.js");
+      expect(a.textContent).toContain("阅读");
+    });
+
+    test("keeps a code-only link inert (no placeholder-only request)", async () => {
+      apiTranslate.mockImplementation(({ text }) =>
+        Promise.resolve({ trText: text, isSame: false })
+      );
+      document.body.innerHTML =
+        '<main id="root"><p><a href="https://example.com/y"><code>getUser()</code></a></p></main>';
+      createTranslator();
+      await flushAsync();
+      expect(apiTranslate).not.toHaveBeenCalled();
+    });
+
+    test("skips a placeholder-only group with multiple placeholders (no API call)", async () => {
+      apiTranslate.mockImplementation(({ text }) =>
+        Promise.resolve({ trText: text, isSame: false })
+      );
+      document.body.innerHTML =
+        '<main id="root"><p><code>alpha()</code><code>beta()</code></p></main>';
+      createTranslator();
+      await flushAsync();
+      expect(apiTranslate).not.toHaveBeenCalled();
+    });
+
+    test("skips a single placeholder when a custom placeholder delimiter is configured", async () => {
+      apiTranslate.mockImplementation(({ text }) =>
+        Promise.resolve({ trText: text, isSame: false })
+      );
+      document.body.innerHTML =
+        '<main id="root"><span id="target"><span class="math">Alpha</span></span></main>';
+      createTranslator(
+        { apiSlug: "custom-delim", autoScan: "false", selector: "#target" },
+        {
+          transApis: [
+            {
+              ...createApiSetting("custom-delim"),
+              placeholder: "[[ ]]",
+            },
+          ],
+        }
+      );
+      await flushAsync();
+      expect(apiTranslate).not.toHaveBeenCalled();
+    });
+
+    test("recurses a kept link with nested-span prose without relying on :has", async () => {
+      apiTranslate.mockImplementation(({ text }) =>
+        Promise.resolve({
+          trText: text.replace(/Race in/, "竞态"),
+          isSame: false,
+        })
+      );
+      document.body.innerHTML =
+        '<main id="root"><h3><a href="https://github.com/o/r/issues/4"><span><span>Race in <code>Foo</code>: a runspace</span></span></a></h3></main>';
+      createTranslator({ keepSelector: "a", hasRichText: "true" });
+      await flushAsync();
+      const requested = apiTranslate.mock.calls.map(([a]) => a.text).join(" ");
+      expect(requested).toContain("Race in");
+      expect(requested).not.toContain("Foo");
+    });
+
+    test("keeps an HTML-subscript math keep whole and does not translate formula prose", async () => {
+      apiTranslate.mockImplementation(({ text }) =>
+        Promise.resolve({ trText: text, isSame: false })
+      );
+      document.body.innerHTML =
+        '<main id="root"><p>Intro <span class="math">H<sub>2</sub>O molecule</span> tail.</p></main>';
+      createTranslator(); // 默认 keepSelector 继承 DEFAULT_KEEP（含 .math）
+      await flushAsync();
+      const requested = apiTranslate.mock.calls.map(([a]) => a.text).join(" ");
+      // .math 整体塌缩：公式内部原子与正文不得被拆开后单独送翻
+      expect(requested).toBe("Intro {{1}} tail.");
+      expect(requested).not.toContain("molecule");
+      const inner = document.querySelector(`.${Translator.KISS_CLASS.inner}`);
+      expect(inner.querySelector("span.math sub").textContent).toBe("2");
+    });
+
+    test("keeps cite whole and only translates surrounding prose", async () => {
+      apiTranslate.mockImplementation(({ text }) =>
+        Promise.resolve({ trText: text, isSame: false })
+      );
+      document.body.innerHTML =
+        '<main id="root"><p>See <cite>Book Title</cite> plus <code>x()</code> here.</p></main>';
+      createTranslator();
+      await flushAsync();
+      const requested = apiTranslate.mock.calls.map(([a]) => a.text).join(" ");
+      expect(requested).not.toContain("Book Title");
+      expect(requested).not.toContain("x()");
+      expect(requested).toContain("See");
+      expect(requested).toContain("here");
+    });
+
+    test("keeps a cite containing a protected atom whole and does not translate citation prose", async () => {
+      apiTranslate.mockImplementation(({ text }) =>
+        Promise.resolve({ trText: text, isSame: false })
+      );
+      document.body.innerHTML =
+        '<main id="root"><p>See <cite>Book Title<sup>1859</sup></cite> plus text here.</p></main>';
+      createTranslator(); // 默认 keepSelector 继承 DEFAULT_KEEP（含 cite）
+      await flushAsync();
+      const requested = apiTranslate.mock.calls.map(([a]) => a.text).join(" ");
+      // cite 非锚点：整体塌缩，引用文本不得被拆开后送翻
+      expect(requested).not.toContain("Book Title");
+      expect(requested).not.toContain("1859");
+    });
+
+    test("drops rule-ignored descendants inside a recursed keep container", async () => {
+      apiTranslate.mockImplementation(({ text }) =>
+        Promise.resolve({ trText: text, isSame: false })
+      );
+      document.body.innerHTML =
+        '<main id="root"><p><a href="https://example.com/z"><span>Fix <span class="ignoreme">NOTE</span> <code>x.js</code> here</span></a></p></main>';
+      createTranslator({ ignoreSelector: ".ignoreme" });
+      await flushAsync();
+      const requested = apiTranslate.mock.calls.map(([a]) => a.text).join(" ");
+      expect(requested).toContain("Fix");
+      expect(requested).toContain("here");
+      // 被规则忽略的子级在递归容器中被丢弃（不整块保留），代码作为占位符保留
+      expect(requested).not.toContain("NOTE");
+      expect(requested).not.toContain("x.js");
+    });
+
+    test("non-container keeps keep exact placeholder numbering (no drift)", async () => {
+      apiTranslate.mockImplementation(({ text }) =>
+        Promise.resolve({ trText: text, isSame: false })
+      );
+      document.body.innerHTML =
+        '<main id="root"><p>Open <a class="kept"><code>x.js</code></a> end.</p></main>';
+      createTranslator({ keepSelector: "a.kept" });
+      await flushAsync();
+      // 纯代码容器（无自身正文）→ 非容器 → 仍整体塌缩为 {{1}}，编号不漂移
+      expect(apiTranslate.mock.calls[0][0].text).toBe("Open {{1}} end.");
+    });
+
+    test("rich text off keeps the anchor whole (no leaked tags)", async () => {
+      apiTranslate.mockImplementation(({ text }) =>
+        Promise.resolve({ trText: text, isSame: false })
+      );
+      document.body.innerHTML =
+        '<main id="root"><p>See <a href="https://example.com"><span>Now <code>x</code> off</span></a> out.</p></main>';
+      createTranslator({ hasRichText: "false" });
+      await flushAsync();
+      const requested = apiTranslate.mock.calls.map(([a]) => a.text).join(" ");
+      expect(requested).not.toMatch(/<\/?\w/);
+      expect(requested).toBe("See {{1}} out."); // 非富文本（hasRichText:false）：链接整体塌缩为 {{1}}，无 WARP 标签泄漏
+    });
+
+    test("replace atoms are exactly the union of the media and text-atom authorities", () => {
+      const { MEDIA, TEXT_ATOM, REPLACE } = Translator.TAGS;
+      expect(MEDIA).toBeDefined();
+      expect(TEXT_ATOM).toBeDefined();
+      expect([...MEDIA].sort()).toEqual(["IMG", "SVG"]);
+      expect([...TEXT_ATOM].sort()).toEqual([
+        "ABBR",
+        "CODE",
+        "DFN",
+        "KBD",
+        "OUTPUT",
+        "RP",
+        "RT",
+        "SAMP",
+        "SUB",
+        "SUP",
+        "TIME",
+        "VAR",
+      ]);
+      // 单源不变式：REPLACE 恰为 MEDIA ∪ TEXT_ATOM，且二者不相交
+      expect(new Set(REPLACE)).toEqual(new Set([...MEDIA, ...TEXT_ATOM]));
+      for (const tag of MEDIA) expect(TEXT_ATOM.has(tag)).toBe(false);
+    });
+
+    test("treats inline svg under a keep container as media, not as a text atom", async () => {
+      apiTranslate.mockImplementation(({ text }) =>
+        Promise.resolve({ trText: text, isSame: false })
+      );
+      document.body.innerHTML =
+        '<main id="root"><p>Before <a class="kept"><svg width="10" height="10"><rect width="10" height="10"></rect></svg> prose</a> after.</p></main>';
+      createTranslator({ keepSelector: "a.kept" });
+      await flushAsync();
+      const requested = apiTranslate.mock.calls.map(([a]) => a.text).join(" ");
+      // SVG 命名空间的 tagName 为小写局部名；媒体不得计为文本原子 → 非容器 → 仍整体塌缩
+      expect(requested).toBe("Before {{1}} after.");
+    });
+
+    test("collapses a keep link whose only atom is an img (media, not a text atom)", async () => {
+      apiTranslate.mockImplementation(({ text }) =>
+        Promise.resolve({ trText: text, isSame: false })
+      );
+      document.body.innerHTML =
+        '<main id="root"><p>Before <a class="kept">Fix <img src="x.png" width="8" height="8"> end</a> after.</p></main>';
+      createTranslator({ keepSelector: "a.kept" });
+      await flushAsync();
+      const requested = apiTranslate.mock.calls.map(([a]) => a.text).join(" ");
+      // img 为媒体、不计入文本原子 → 容器条件不成立 → 整体塌缩为单占位符
+      expect(requested).toBe("Before {{1}} after.");
+    });
+
+    test("keeps a lowercase-namespace svg with text whole inside a recursed keep link", async () => {
+      apiTranslate.mockImplementation(({ text }) =>
+        Promise.resolve({ trText: text, isSame: false })
+      );
+      // 保留链接内同时存在：code 原子、正文、带内部文本的 svg（SVG 命名空间 tagName 为小写）
+      document.body.innerHTML =
+        '<main id="root"><h3><a class="kept" href="https://github.com/o/r/issues/9">Title <code>x.js</code> <svg width="8" height="8"><text>IconGlyph</text></svg> Tail</a></h3></main>';
+      // 覆盖 ignoreSelector 排除 svg，令 svg 内容角色为 translate，使其进入序列化 REPLACE 判定；a.kept 仍为 keep 容器
+      createTranslator({
+        keepSelector: "a.kept",
+        ignoreSelector: ".never-match",
+      });
+      await flushAsync();
+      const requested = apiTranslate.mock.calls.map(([a]) => a.text).join(" ");
+      // 正文应被送翻（链接确为容器递归，未整体塌缩）
+      expect(requested).toContain("Title");
+      expect(requested).toContain("Tail");
+      // code 整体占位；svg 内部文本不得被递归翻译，svg 作媒体整体占位
+      expect(requested).not.toContain("x.js");
+      expect(requested).not.toContain("IconGlyph");
+    });
+
+    test("does not count a rule-skipped code as a protected atom (link stays inert)", async () => {
+      apiTranslate.mockImplementation(({ text }) =>
+        Promise.resolve({ trText: text, isSame: false })
+      );
+      // code 命中 ignoreSelector 且不命中 keepSelector → 内容角色为 skip；其余为正文
+      document.body.innerHTML =
+        '<main id="root"><p>Open <a class="kept" href="https://example.com/1">Fix <code class="ignoreme">x.js</code> end</a> close.</p></main>';
+      createTranslator({ keepSelector: "a.kept", ignoreSelector: ".ignoreme" });
+      await flushAsync();
+      expect(apiTranslate).toHaveBeenCalledTimes(1);
+      // skip code 不再触发容器递归 → 链接整体塌缩为单占位符（编号无漂移）
+      expect(apiTranslate.mock.calls[0][0].text).toBe("Open {{1}} close.");
+      // 被忽略的 code 随整体占位原样保留，而非在递归容器中被丢弃
+      const inner = document.querySelector(`.${Translator.KISS_CLASS.inner}`);
+      expect(inner.querySelector("a code.ignoreme").textContent).toBe("x.js");
+    });
+
+    test("collapses a keep link when its only atom is hidden", async () => {
+      apiTranslate.mockImplementation(({ text }) =>
+        Promise.resolve({ trText: text, isSame: false })
+      );
+      // display:none 的 code 内容角色为 skip → 不计入受保护原子 → keep 容器塌缩、正文不单独送翻
+      document.body.innerHTML =
+        '<main id="root"><p>Open <a class="kept" href="https://example.com/1">Fix <code style="display:none">x.js</code> end</a> close.</p></main>';
+      createTranslator({ keepSelector: "a.kept" });
+      await flushAsync();
+      expect(apiTranslate).toHaveBeenCalledTimes(1);
+      const requested = apiTranslate.mock.calls.map(([a]) => a.text).join(" ");
+      // 唯一原子被 skip 排除后不再满足容器递归条件 → 链接整体塌缩为单占位符，Fix/end 不送翻
+      expect(requested).toBe("Open {{1}} close.");
+      expect(requested).not.toContain("Fix");
+      expect(requested).not.toContain("end");
     });
 
     test("does not exempt ignored blocks or ordinary ignored inline content", async () => {
@@ -4493,6 +5039,206 @@ describe("Translator rule styles", () => {
         ).toBe(false);
       }
     );
+
+    test("hold-check and serialized length use the same normalized source", async () => {
+      apiTranslate.mockImplementation(({ text }) =>
+        Promise.resolve({
+          trText: text.replace(/Hello/, "你好"),
+          isSame: false,
+        })
+      );
+      // 源码含大量换行/缩进：raw 长、折叠后短。折叠后仍在 minLength~maxLength 内。
+      document.body.innerHTML =
+        '<main id="root"><p id="target">Hello\n     world\n     here</p></main>';
+      createTranslator(
+        { selector: "#target" },
+        { minLength: 1, maxLength: 50 }
+      );
+      await flushAsync();
+      // raw 长度 > normalized 长度；两者都应判可翻并送翻（口径同源）。
+      const requested = apiTranslate.mock.calls.map(([a]) => a.text).join(" ");
+      expect(requested).toContain("Hello");
+    });
+
+    test("oversized check measures normalized text, not raw source newlines", async () => {
+      apiTranslate.mockImplementation(({ text }) =>
+        Promise.resolve({ trText: text, isSame: false })
+      );
+      // raw 超 maxLength（含大量源码换行/缩进）但折叠后不超 → 应判可翻，不错杀为 oversized。
+      const padded = "Word ".repeat(8); // 折叠后 8 词，约 40 字符
+      document.body.innerHTML =
+        '<main id="root"><p id="target">' +
+        padded.split(" ").join("\n    ") +
+        "</p></main>";
+      createTranslator({ selector: "#target" }, { maxLength: 45 });
+      await flushAsync();
+      // 折叠后长度 ≤ 45 → 应送翻（当前按 raw 判定会误判 oversized 跳过）。
+      expect(apiTranslate).toHaveBeenCalled();
+    });
+
+    test("hold does not swallow the context menu when raw meets minLength but normalized does not", async () => {
+      // raw 达 minLength 但 normalized 不足：hold-check 不得谎报可接受（否则误吞右键菜单）。
+      // 判别力由菜单断言承担：normalized 不足 → 无译文 → contextmenu 不被屏蔽（defaultPrevented=false）。
+      apiTranslate.mockImplementation(({ text }) =>
+        Promise.resolve({ trText: text, isSame: false })
+      );
+      // raw "ab\n          cd"（含换行/缩进，长度 ≥ minLength）；normalized "ab cd"=5 < minLength=6。
+      document.body.innerHTML =
+        '<main id="root"><p id="target">ab\n          cd</p></main>';
+      const target = document.querySelector("#target");
+      createTranslator(
+        { transOpen: "false" },
+        {
+          preInit: true,
+          minLength: 6,
+          maxLength: 50,
+          mouseHoverSetting: {
+            useMouseHover: true,
+            mouseHoverKey: [],
+            mouseHoverKey2: [],
+            mouseHoverKeyHold: true,
+            mouseHoverKey2Hold: false,
+            mouseHoverHoldButton: "right",
+            mouseHoverHoldDelay: 300,
+            mouseHoverTransMode: "paragraph",
+          },
+        }
+      );
+      await hoverNode(target, 20, 20);
+      target.dispatchEvent(
+        new MouseEvent("mousedown", {
+          bubbles: true,
+          button: 2,
+          clientX: 20,
+          clientY: 20,
+        })
+      );
+      jest.advanceTimersByTime(300);
+      await flushAsync();
+      document.dispatchEvent(
+        new MouseEvent("mouseup", { bubbles: true, button: 2 })
+      );
+      const menu = new MouseEvent("contextmenu", {
+        bubbles: true,
+        cancelable: true,
+        button: 2,
+      });
+      target.dispatchEvent(menu);
+      // 口径同源后：normalized 不足 minLength → hold-check 拒绝 → 无译文 → 菜单不被吞。
+      expect(menu.defaultPrevented).toBe(false);
+      expect(apiTranslate).not.toHaveBeenCalled();
+    });
+
+    test.each([
+      ["true", ""],
+      ["false", ""],
+      ["true", "  "],
+      ["false", "  "],
+    ])(
+      "skips a blank keepSelector in autoScan=%s (%j)",
+      async (autoScan, keepSelector) => {
+        document.body.innerHTML =
+          '<main id="root"><p id="target">Read <span>this guide</span> first.</p></main>';
+        const matches = jest.spyOn(Element.prototype, "matches");
+        try {
+          createTranslator({
+            autoScan,
+            selector: "#target",
+            keepSelector,
+          });
+          await flushAsync();
+
+          expect(matches).not.toHaveBeenCalledWith(keepSelector);
+          expect(apiTranslate).toHaveBeenCalledWith(
+            expect.objectContaining({
+              text: "Read <i1>this guide</i1> first.",
+              textFormat: "html",
+            })
+          );
+        } finally {
+          matches.mockRestore();
+        }
+      }
+    );
+
+    test("default keepSelector keeps code-bearing links protected (:has(code))", () => {
+      // 不变式：默认 keepSelector 必须包含 a:has(code)，否则含代码链接会被拆散送翻。
+      expect(DEFAULT_KEEP_SELECTOR).toContain("a:has(code)");
+    });
+
+    test("does not break an anchor wrapping a heading into a separate translation target", async () => {
+      apiTranslate.mockImplementation(({ text }) =>
+        Promise.resolve({
+          trText: text.replace(/Title/, "标题"),
+          isSame: false,
+        })
+      );
+      // 锚点内含标题与 code：锚点整体作为保留/递归单元，内部标题不得被选为独立目标。
+      // 放非保留兄弟 <p>Intro</p> 使 walk 在 root 处走 block 分支、锚点被独立跳过，
+      // 规避「根单子伪影」。锚点为 root 直接子级、内部用 span（非 heading）——
+      // 严禁 <a> 内嵌 <h2> 等 heading（HTML 解析器 in-body heading 规则会弹出 <a>，锚点变空壳）。
+      document.body.innerHTML =
+        '<main id="root"><p>Intro</p><a href="#" id="link"><span>Release <code>v1.0</code> Title</span></a></main>';
+      createTranslator(); // 默认 keepSelector 含 a:has(code)
+      await flushAsync();
+      // 锚点不得被拆成独立翻译单元：正文不单独送翻，锚点留在源 DOM 且内部无嵌套 wrapper。
+      const requested = apiTranslate.mock.calls.map(([a]) => a.text).join(" ");
+      expect(requested).toContain("Intro");
+      expect(requested).not.toContain("Release");
+      const link = document.querySelector("#link");
+      expect(link).not.toBeNull();
+      expect(
+        link.querySelectorAll(`.${Translator.KISS_CLASS.warpper}`)
+      ).toHaveLength(0);
+      expect(link.querySelector("code").textContent).toBe("v1.0");
+    });
+
+    test("treats a code-bearing mixed block/inline anchor as one preserved unit", async () => {
+      apiTranslate.mockImplementation(({ text }) =>
+        Promise.resolve({
+          trText: text.replace(/Inline/, "行内"),
+          isSame: false,
+        })
+      );
+      // 锚点处于块级上下文（<p>）内含行内混合子级与 code：整体作为保留单元。
+      document.body.innerHTML =
+        '<main id="root"><p><a href="https://example.com/doc"><span>Inline <code>API</code></span> tail</a></p></main>';
+      createTranslator(); // 默认 keepSelector 含 a:has(code)
+      await flushAsync();
+      const inner = document.querySelector(`.${Translator.KISS_CLASS.inner}`);
+      // 锚点是 keep 容器递归单元：正文送翻、code 作占位、外壳经 WARP 重建——
+      // 送翻载荷中不得出现 <a> 标签（若锚点被拆为块级单元，<a> 会随 HTML 序列化进入载荷）。
+      const requested = apiTranslate.mock.calls.map(([a]) => a.text).join(" ");
+      expect(requested).toContain("Inline");
+      expect(requested).not.toMatch(/<a[\s>]/);
+      expect(inner.querySelector("a code").textContent).toBe("API");
+      expect(inner.querySelector("a").getAttribute("href")).toBe(
+        "https://example.com/doc"
+      );
+    });
+
+    test("does not treat a code-bearing anchor as an independent unit on rescan", async () => {
+      apiTranslate.mockImplementation(({ text }) =>
+        Promise.resolve({ trText: text.replace(/Doc/, "文档"), isSame: false })
+      );
+      document.body.innerHTML =
+        '<main id="root"><div id="target"><a href="https://example.com"><span>Read <code>x.js</code> the Doc</span></a></div></main>';
+      createTranslator({ selector: "#target" });
+      await flushAsync();
+      // 触发 MutationObserver 重扫链路（childList 追加，不破坏 span 内的 code 原子）。
+      const span = document.querySelector("#target a span");
+      span.appendChild(document.createTextNode(" updated"));
+      await flushMutations();
+      const inner = document.querySelector(`.${Translator.KISS_CLASS.inner}`);
+      // 首屏经 keep 容器递归：锚点正文送翻、<a> 标签不进载荷；
+      // 重扫后锚点作为保留单元存活（拆散场景下锚点元素会被块级序列化消解）。
+      expect(apiTranslate.mock.calls[0][0].text).toContain("Read");
+      expect(apiTranslate.mock.calls[0][0].text).not.toMatch(/<a[\s>]/);
+      const anchor = inner.querySelector("a");
+      expect(anchor).not.toBeNull();
+      expect(anchor.getAttribute("href")).toBe("https://example.com");
+      expect(inner.querySelector("a code").textContent).toBe("x.js");
+    });
   });
 
   test("trims source indentation before creating whitespace placeholders", async () => {
@@ -4575,7 +5321,8 @@ describe("Translator rule styles", () => {
         expect(requestedText).toMatch(/\{\{\d+\}\}/);
         expect(requestedText).toMatch(/<i\d+>/);
         const inner = document.querySelector(`.${Translator.KISS_CLASS.inner}`);
-        expect(inner.textContent).toBe("First\tSecondThird");
+        // normal white-space 下 <br> 后的 tab 属可折叠空白，折叠为单空格（浏览器渲染语义）。
+        expect(inner.textContent).toBe("First SecondThird");
         expect(inner.querySelectorAll("br")).toHaveLength(1);
         expect(inner.querySelector("strong").textContent).toBe("Third");
       }
@@ -4895,7 +5642,7 @@ describe("Translator rule styles", () => {
           autoScan: "false",
           selector: "#plain, #wrapped",
           splitParagraph: "split_textlength",
-          splitLength: firstSentence.length,
+          splitLength: "Alpha beta.".length,
           hasRichText: "false",
         },
         { minLength: 0 }
@@ -7354,7 +8101,7 @@ describe("Translator rule styles", () => {
       document.querySelectorAll(`.${Translator.KISS_CLASS.warpper}`)
     ).toHaveLength(0);
 
-    // 第三次按住：发起新一轮翻译
+    // 第三次按住：发起新的翻译请求
     hold();
     await flushAsync();
     expect(
@@ -7377,7 +8124,7 @@ describe("Translator rule styles", () => {
       document.querySelectorAll(`.${Translator.KISS_CLASS.retry}`)
     ).toHaveLength(0);
 
-    // 新一轮请求正常完成，译文与原文都完好
+    // 新请求正常完成，译文与原文都完好
     resolvers[2].resolve({ trText: "Translated", isSame: false });
     resolvers[3].resolve({ trText: "Translated", isSame: false });
     await Promise.resolve();
@@ -8867,7 +9614,7 @@ describe("Translator rule styles", () => {
       document.querySelector(`#target .${Translator.KISS_CLASS.warpper}`)
     ).not.toBeNull();
 
-    // 下一次按下落在输入框内：必须清掉上一轮残留的屏蔽标记
+    // 下一次按下落在输入框内：必须清掉前一次按下残留的屏蔽标记
     field.dispatchEvent(
       new MouseEvent("mousedown", {
         bubbles: true,
@@ -11928,14 +12675,14 @@ describe("Translator rule styles", () => {
       expect(lastCall.text).toContain("Xyzzy");
     });
 
-    test("零宽臂术语真实链路：只有零宽分支可命中时，序列化产物无凭空占位符（统一计划 20260829 Task 6）", async () => {
+    test("零宽臂术语真实链路：只有零宽分支可命中时，序列化产物无凭空占位符", async () => {
       apiTranslate.mockImplementation(({ text }) =>
         Promise.resolve({ trText: text, isSame: false })
       );
       document.body.innerHTML =
         '<main id="root"><span id="target"></span></main>';
       // 文本含 x（满足 (?=x) 前瞻）但不含 a（a 臂无命中）：
-      // 修复前零宽分支会逐位置注入译文并产生凭空占位符；修复后运行期守卫跳过零宽命中。
+      // 零宽分支若逐位置注入译文会凭空产生占位符；运行期守卫跳过零宽命中。
       document.getElementById("target").textContent = "xX finish line";
 
       createTranslator(
@@ -11964,7 +12711,7 @@ describe("Translator rule styles", () => {
       expect(inner.textContent).toBe("xX finish line");
     });
 
-    test("零宽臂术语真实链路：消费臂命中时占位符与真实命中一一对应（统一计划 20260829 Task 6）", async () => {
+    test("零宽臂术语真实链路：消费臂命中时占位符与真实命中一一对应", async () => {
       apiTranslate.mockImplementation(({ text }) =>
         Promise.resolve({ trText: text, isSame: false })
       );

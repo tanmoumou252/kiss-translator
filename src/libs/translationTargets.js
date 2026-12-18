@@ -228,15 +228,6 @@ function getWhiteSpaceCollapseMode(el) {
   return "collapse";
 }
 
-/**
- * 判断元素在页面渲染时是否保留文本节点内的原始换行符。
- * @param {Element|null} el
- * @returns {boolean}
- */
-export function preservesRenderedNewlines(el) {
-  return getWhiteSpaceCollapseMode(el) !== "collapse";
-}
-
 function getCachedWhiteSpaceMode(container, cache) {
   if (!container) return "collapse";
   if (cache?.has(container)) {
@@ -250,26 +241,36 @@ function getCachedWhiteSpaceMode(container, cache) {
 /**
  * 按页面实际渲染效果规范化文本节点中的换行符：
  * - preserve（pre / pre-wrap / break-spaces）：保留 \n 与 \r\n，剥离不会换行的孤立 \r；
- * - preserve-breaks（pre-line）：保留 \n 与 \r\n，将孤立 \r 按可折叠空白折叠为空格；
- * - collapse（normal / nowrap）：将源码换行及相邻缩进空白折叠为单个空格（不破坏 &nbsp;）。
+ * - preserve-breaks（pre-line）：保留 \n 与 \r\n（孤立 \r 作为段分隔符渲染为换行），
+ *   折叠连续可折叠空白为单个空格；
+ * - collapse（normal / nowrap）：将源码换行、相邻缩进空白及连续空格/tab 折叠为单个空格
+ *   （不破坏 &nbsp;）。
  * @param {Text} textNode
  * @param {Map<Element, string>} [cache]
  * @returns {string}
  */
 export function normalizeRenderedTextNode(textNode, cache) {
   const text = textNode?.textContent || "";
-  if (!/[\r\n]/.test(text)) return text;
-
   const container = getFlatTreeParentElement(textNode);
   const mode = getCachedWhiteSpaceMode(container, cache);
 
   if (mode === "preserve") {
+    // preserve（pre / pre-wrap / break-spaces）保留所有空白，仅归一 CRLF、剥离不换行的孤立 \r。
+    if (!/[\r\n]/.test(text)) return text;
     return text.replace(/\r\n/g, "\n").replace(/\r/g, "");
   }
   if (mode === "preserve-breaks") {
-    return text.replace(/\r\n/g, "\n").replace(/[ \t\f]*\r+[ \t\f]*/g, " ");
+    // pre-line：换行保留、孤立 \r 作为段分隔符渲染为换行、连续可折叠空白折叠为单空格。
+    return text
+      .replace(/\r\n/g, "\n")
+      .replace(/[ \t\f]*\r+[ \t\f]*/g, "\n")
+      .replace(/[ \t\f]*\n[ \t\f]*/g, "\n")
+      .replace(/[ \t\f]+/g, " ");
   }
-  return text.replace(/[ \t\f]*[\r\n][ \t\f\r\n]*/g, " ");
+  // collapse（normal / nowrap）：连续可折叠空白与源码换行统一折叠为单空格（不破坏 &nbsp;）。
+  return text
+    .replace(/[ \t\f]*[\r\n][ \t\f\r\n]*/g, " ")
+    .replace(/[ \t\f]+/g, " ");
 }
 
 // Read the live source before translation-only mode moves it into a backup.
@@ -310,15 +311,16 @@ export function getRenderedVisibleText(node, shouldSkipElement) {
     if (current.nodeType === 1 && shouldSkipElement?.(current)) continue;
     if (current.nodeType === 3) {
       let text = normalizeRenderedTextNode(current, newlinePreserveCache);
-      // 显式 <br> 后紧跟的前导普通空格在 collapse / preserve-breaks（如 normal / pre-line）下会被浏览器折叠；
-      // 仅在 preserve（如 pre / pre-wrap / break-spaces）下保留可见缩进。
-      if (afterBr && text.startsWith(" ")) {
+      // 显式 <br> 后紧跟的前导可折叠空白（空格/tab/换页符）在 collapse / preserve-breaks
+      // （如 normal / pre-line）下会被浏览器折叠；仅在 preserve（如 pre / pre-wrap /
+      // break-spaces）下保留可见缩进。NBSP（U+00A0）非可折叠空白，始终保留。
+      if (afterBr && /^[ \t\f]/.test(text)) {
         const container = getFlatTreeParentElement(current);
         if (
           getCachedWhiteSpaceMode(container, newlinePreserveCache) !==
           "preserve"
         ) {
-          text = text.replace(/^ +/, "");
+          text = text.replace(/^[ \t\f]+/, "");
         }
       }
       if (text) {
@@ -383,8 +385,17 @@ export function visitTranslationTargets(root, options, visit) {
     return;
   if (autoScan === "false") {
     if (!selector?.trim()) return;
-    if (root.matches?.(selector)) visit(root);
-    root.querySelectorAll(selector).forEach((node) => {
+    // 外部调用方可直接传入原始 selector；畸形串在此降级为不扫描，不中断遍历。
+    let matchedRoot = false;
+    let selected = [];
+    try {
+      matchedRoot = Boolean(root.matches?.(selector));
+      selected = Array.from(root.querySelectorAll(selector));
+    } catch (err) {
+      return;
+    }
+    if (matchedRoot) visit(root);
+    selected.forEach((node) => {
       if (
         !isInInlineHidden(node) &&
         !node.closest(ignoreSelector) &&

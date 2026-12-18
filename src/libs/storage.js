@@ -5,7 +5,6 @@ import {
   STOKEY_SETTING_OLD,
   STOKEY_RULES,
   STOKEY_RULES_IGNORE_MIGRATED,
-  STOKEY_RULES_KEEP_CODE_LINK_MIGRATED,
   STOKEY_RULES_OLD,
   STOKEY_WORDS,
   STOKEY_FAB,
@@ -578,10 +577,10 @@ export const migrateStoredSettingToV2 = async (
   return migrateSettingPromptsToV2(setting);
 };
 
-// --- 撤销功能面的存量设置自愈迁移（V6，契约 C1）---
+// --- 撤销功能面的存量设置自愈迁移（V6）---
 // 删除面：文件翻译 / 本地 AI / 图片翻译 / 外部插件宿主 / 版本更新检测。
 // 幂等纯函数：重复执行结果不变；transApis 缺失或非数组时跳过实例过滤。
-// 删键/删实例字面量全部收敛在函数体内（C6 豁免清单按函数体范围豁免）。
+// 删键/删实例字面量全部收敛在函数体内（移除审计 tripwire 按函数体范围豁免）。
 export const migrateRemovedFeatureSettings = (setting = {}) => {
   const removedApiTypes = new Set(["LocalAI", "Plugin"]);
   const removedSlugPattern = /^(LocalAI-|Plugin_)/;
@@ -631,13 +630,13 @@ export const migrateRemovedFeatureSettings = (setting = {}) => {
   return next;
 };
 
-// --- 移除字幕翻译板块后的存量设置自愈迁移（V7，契约 C1）---
+// --- 移除字幕翻译板块后的存量设置自愈迁移（V7）---
 // 删除面：字幕设置整键（判键不判值：垃圾类型同样整键删除）+
 // transApis[] 条目的字幕提示词引用（slug/内联/legacy id）+
 // setting.prompts 中字幕/总结类目的自定义提示词 + 遗留 id 引用。
 // 幂等纯函数：重复执行结果不变；transApis/prompts 缺失或非数组时跳过对应清理（类型门）。
 // 无删除发生时为纯 no-op（不动 version）；有删除时 version 提升为当前版本。
-// 删键字面量全部收敛在函数体内（C6 豁免清单按函数体范围豁免）。
+// 删键字面量全部收敛在函数体内（移除审计 tripwire 按函数体范围豁免）。
 export const migrateSubtitleRemoval = (setting = {}) => {
   const removedApiPromptKeys = [
     "subtitlePromptSlug",
@@ -678,7 +677,7 @@ export const migrateSubtitleRemoval = (setting = {}) => {
   return next;
 };
 
-// --- 移除字幕翻译板块后的缓存全清（V7，契约 C1，异步一次性）---
+// --- 移除字幕翻译板块后的缓存全清（V7，异步一次性）---
 // 删除面：IndexedDB 字幕/ASR 两库 + CacheStorage 字幕/上下文两键（精确键删除，
 // 严禁前缀清空误伤网页翻译缓存 URL_CACHE_TRAN）+ localStorage ASR 语言偏好两键。
 // 存在性守卫：对应 API 缺失时跳过该项；deleteDatabase onblocked/onerror →
@@ -801,41 +800,6 @@ export const runDataMigration = async () => {
       // A format migration is not a user edit and must not win sync conflicts.
       await transaction.setObj(STOKEY_RULES, nextRules);
       await transaction.setObj(STOKEY_RULES_IGNORE_MIGRATED, true);
-    });
-    await withTransaction(async (transaction) => {
-      if (!(await transaction.getObj(STOKEY_RULES_IGNORE_MIGRATED))) return;
-      if (await transaction.getObj(STOKEY_RULES_KEEP_CODE_LINK_MIGRATED))
-        return;
-      const rules = await transaction.getObj(STOKEY_RULES);
-      const globalRule = Array.isArray(rules)
-        ? rules.find((rule) => rule.pattern === "*")
-        : null;
-      if (globalRule && typeof globalRule.keepSelector === "string") {
-        let selectors;
-        try {
-          selectors = splitSelectorList(globalRule.keepSelector);
-        } catch (err) {
-          logger
-            .child("storage")
-            .warn("Skipping invalid keepSelector code-link migration:", err);
-          return;
-        }
-        const patchMode = selectors.some((item) => /^[+-]/.test(item));
-        if (!patchMode && selectors.includes("a:has(code)")) {
-          // 仅移除旧版全局默认带入的 a:has(code)，避免覆盖增量补丁或复合选择器（如 a:has(code, cite)）
-          const nextGlobal = {
-            ...globalRule,
-            keepSelector: selectors
-              .filter((selector) => selector !== "a:has(code)")
-              .join(", "),
-          };
-          const nextRules = rules.map((rule) =>
-            rule === globalRule ? nextGlobal : rule
-          );
-          await transaction.setObj(STOKEY_RULES, nextRules);
-        }
-      }
-      await transaction.setObj(STOKEY_RULES_KEEP_CODE_LINK_MIGRATED, true);
     });
   } catch (err) {
     logger.child("storage").warn("Selector migration failed:", err);

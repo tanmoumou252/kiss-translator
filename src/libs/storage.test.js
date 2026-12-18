@@ -11,7 +11,6 @@ const {
   STOKEY_SETTING_BACKUP_V1_BEFORE_V2,
   STOKEY_RULES,
   STOKEY_RULES_IGNORE_MIGRATED,
-  STOKEY_RULES_KEEP_CODE_LINK_MIGRATED,
   DEFAULT_IGNORE_SELECTOR,
   DEFAULT_KEEP_SELECTOR,
   STOKEY_SYNC,
@@ -91,7 +90,7 @@ describe("settings storage migration", () => {
   });
 
   test("existing service instances and scene choices are not supplemented by new install defaults", async () => {
-    // 删除面实例/键的清理由 C1 迁移契约测试（storage.removalMigration.test.js）
+    // 删除面实例/键的清理由迁移契约测试（storage.removalMigration.test.js）
     // 覆盖；本用例仅验证保留实例不被新装默认值补写。
     const existing = {
       version: CURRENT_SETTINGS_VERSION,
@@ -287,33 +286,6 @@ describe("settings storage migration", () => {
         expect(readStoredJson(STOKEY_RULES)[0][field]).toContain(".repaired");
       }
     );
-
-    test("removes legacy a:has(code) from global keepSelector once while preserving custom rules and later edits", async () => {
-      const site = { pattern: "example.com", keepSelector: "a:has(code)" };
-      const globalRule = {
-        pattern: "*",
-        ignoreSelector: DEFAULT_IGNORE_SELECTOR,
-        keepSelector: "code, cite, math, .math, a:has(code), .MathJax",
-      };
-      localStorage.setItem(STOKEY_RULES, JSON.stringify([globalRule, site]));
-      localStorage.setItem(STOKEY_RULES_IGNORE_MIGRATED, JSON.stringify(true));
-
-      expect(await runDataMigration()).toBe(true);
-      const migrated = readStoredJson(STOKEY_RULES);
-      expect(migrated[0].keepSelector).toBe(
-        "code, cite, math, .math, .MathJax"
-      );
-      expect(migrated[1]).toEqual(site);
-      expect(readStoredJson(STOKEY_RULES_KEEP_CODE_LINK_MIGRATED)).toBe(true);
-
-      // Re-adding a:has(code) manually after migration must not be undone.
-      migrated[0].keepSelector = "code, a:has(code)";
-      localStorage.setItem(STOKEY_RULES, JSON.stringify(migrated));
-      expect(await runDataMigration()).toBe(true);
-      expect(readStoredJson(STOKEY_RULES)[0].keepSelector).toBe(
-        "code, a:has(code)"
-      );
-    });
   });
 
   test.each([
