@@ -203,7 +203,7 @@ const userscriptWebpack = (config, env) => {
 // @namespace     ${process.env.REACT_APP_HOMEPAGE}
 // @version       ${process.env.REACT_APP_VERSION}
 // @description   A simple bilingual translation extension & Greasemonkey script (一个简约的双语对照翻译扩展 & 油猴脚本)
-// @author        Gabe<yugang2002@gmail.com>
+// @author        tanmoumou252<tanmoumou252@gmail.com>
 // @homepageURL   ${process.env.REACT_APP_HOMEPAGE}
 // @license       GPL-3.0
 // @match         *://*/*
