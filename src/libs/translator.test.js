@@ -1,4 +1,6 @@
 // The DOM fixtures exercise the web injector without extension runtime mocks.
+const fs = require("fs");
+const path = require("path");
 const originalClient = process.env.REACT_APP_CLIENT;
 process.env.REACT_APP_CLIENT = "web";
 afterAll(() => {
@@ -6508,14 +6510,19 @@ describe("Translator rule styles", () => {
     });
     shadowRoot.innerHTML = "<p>Shadow content</p>";
     const observe = jest.spyOn(MutationObserver.prototype, "observe");
+    try {
+      createTranslator({ scanAll: "true" });
+      await flushAsync();
 
-    createTranslator({ scanAll: "true" });
-    await flushAsync();
-
-    expect(observe).toHaveBeenCalledWith(
-      shadowRoot,
-      expect.objectContaining({ subtree: true })
-    );
+      expect(observe).toHaveBeenCalledWith(
+        shadowRoot,
+        expect.objectContaining({ subtree: true })
+      );
+    } finally {
+      // 泄漏的 prototype spy 会使后续所有测试的 MutationObserver 登记与
+      // 投递失效（jsdom observe 依赖 this 与实参），必须成对还原。
+      observe.mockRestore();
+    }
   });
 
   test("does not pass SVG elements to the Chrome closed shadow root API", async () => {
@@ -12830,5 +12837,869 @@ describe("Translator rule styles", () => {
         })
       );
     });
+  });
+
+  describe("observer rescan budget and circuit breaker", () => {
+    const echoTranslate = () =>
+      apiTranslate.mockImplementation(({ text }) =>
+        Promise.resolve({ trText: `zh:${text}`, isSame: false })
+      );
+
+    const countWarnsContaining = (warnSpy, needle) =>
+      warnSpy.mock.calls.filter((args) =>
+        args.some((a) => typeof a === "string" && a.includes(needle))
+      ).length;
+
+    test("contains consecutive rescan errors, diagnoses once, and recovers via manual rescan", async () => {
+      echoTranslate();
+      document.body.innerHTML =
+        '<main id="root"><p>Initial paragraph.</p></main>';
+      const warnSpy = jest.spyOn(console, "warn").mockImplementation(() => {});
+      const translationTargets = require("./translationTargets");
+      const realVisit = translationTargets.visitTranslationTargets;
+      let failMode = false;
+      let boomAttempts = 0;
+      const isBoomRoot = (node) => {
+        try {
+          return Boolean(
+            node?.nodeType === 1 &&
+              (node.matches?.("[data-boom]") ||
+                node.querySelector?.("[data-boom]") ||
+                node.closest?.("[data-boom]"))
+          );
+        } catch {
+          return false;
+        }
+      };
+      const spy = jest
+        .spyOn(translationTargets, "visitTranslationTargets")
+        .mockImplementation((root, options, visit) => {
+          if (failMode && isBoomRoot(root)) {
+            boomAttempts += 1;
+            throw new Error("injected rescan failure");
+          }
+          return realVisit(root, options, visit);
+        });
+      const uncaught = [];
+      const flushRescan = async () => {
+        try {
+          await flushMutations();
+        } catch (err) {
+          uncaught.push(err?.message || String(err));
+        }
+      };
+      try {
+        const translator = createTranslator();
+        await flushMutations();
+        expect(apiTranslate).toHaveBeenCalled();
+
+        // 三个连续的失败重扫批次（同一异常源）。
+        failMode = true;
+        document
+          .querySelector("#root")
+          .insertAdjacentHTML(
+            "beforeend",
+            "<div data-boom><p>Boom one.</p></div>"
+          );
+        await flushRescan();
+        document
+          .querySelector("[data-boom]")
+          .insertAdjacentHTML("beforeend", "<p>Boom two.</p>");
+        await flushRescan();
+        document
+          .querySelector("[data-boom]")
+          .insertAdjacentHTML("beforeend", "<p>Boom three.</p>");
+        await flushRescan();
+
+        // 探针接线自检：失败批次必须真实到达注入点。
+        expect(boomAttempts).toBeGreaterThan(0);
+        // 重扫异常必须被容纳，不得逸出空闲回调。
+        expect(uncaught).toEqual([]);
+        // 同源异常诊断至多一条。
+        expect(
+          countWarnsContaining(warnSpy, "injected rescan failure")
+        ).toBeLessThanOrEqual(1);
+
+        // 熔断打开：故障源清除后自动重扫仍停止。
+        failMode = false;
+        apiTranslate.mockClear();
+        document
+          .querySelector("#root")
+          .insertAdjacentHTML("beforeend", "<p>Fresh content.</p>");
+        await flushRescan();
+        expect(
+          apiTranslate.mock.calls.some(([args]) =>
+            String(args.text).includes("Fresh content.")
+          )
+        ).toBe(false);
+
+        // 手动 rescan 复位熔断，自动重扫恢复。
+        translator.rescan();
+        await flushAsync();
+        document
+          .querySelector("#root")
+          .insertAdjacentHTML("beforeend", "<p>After recovery.</p>");
+        await flushRescan();
+        expect(
+          apiTranslate.mock.calls.some(([args]) =>
+            String(args.text).includes("After recovery.")
+          )
+        ).toBe(true);
+      } finally {
+        spy.mockRestore();
+        warnSpy.mockRestore();
+      }
+    }, 30000);
+
+    test("bounds rescan enqueues per window during a 2000-mutation burst", async () => {
+      echoTranslate();
+      document.body.innerHTML = '<main id="root"><p>Seed paragraph.</p></main>';
+      const warnSpy = jest.spyOn(console, "warn").mockImplementation(() => {});
+      const translationTargets = require("./translationTargets");
+      const realVisit = translationTargets.visitTranslationTargets;
+      let scanCount = 0;
+      const spy = jest
+        .spyOn(translationTargets, "visitTranslationTargets")
+        .mockImplementation((...args) => {
+          scanCount += 1;
+          return realVisit(...args);
+        });
+      try {
+        createTranslator();
+        await flushAsync();
+        const baselineScans = scanCount;
+        // 探针接线自检：初始扫描必须被 spy 计数。
+        expect(baselineScans).toBeGreaterThan(0);
+
+        const root = document.querySelector("#root");
+        for (let i = 0; i < 2000; i++) {
+          const div = document.createElement("div");
+          div.textContent = `Burst paragraph ${i}.`;
+          root.appendChild(div);
+        }
+        await flushMutations();
+
+        // 每窗口入队上限（64）约束批内容器扫描数；窗口丢弃目标经溢出
+        // 集合有界重驱动（至多再 64 条），排空后的有界根兜底扫至多
+        // 追加 1 次扫描，兜底不放大窗口语义。
+        expect(scanCount - baselineScans).toBeLessThanOrEqual(130);
+        // 窗口超限诊断至多一条。
+        expect(
+          countWarnsContaining(warnSpy, "rescan-window-limit")
+        ).toBeLessThanOrEqual(1);
+      } finally {
+        spy.mockRestore();
+        warnSpy.mockRestore();
+      }
+    }, 60000);
+
+    test("honest layout accounting discovers a 2100-block DOM within the ceiling", async () => {
+      document.body.innerHTML = '<main id="root"></main>';
+      const root = document.querySelector("#root");
+      for (let i = 0; i < 2100; i++) {
+        const p = document.createElement("p");
+        p.textContent = `Block paragraph ${i}.`;
+        root.appendChild(p);
+      }
+      const warnSpy = jest.spyOn(console, "warn").mockImplementation(() => {});
+      const translationTargets = require("./translationTargets");
+      const realVisit = translationTargets.visitTranslationTargets;
+      let discovered = 0;
+      const spy = jest
+        .spyOn(translationTargets, "visitTranslationTargets")
+        .mockImplementation((rootArg, options, visit) =>
+          // 只计数发现目标，不进入观察/翻译链：本锁的对象是遍历计费，
+          // 不是翻译排空。
+          realVisit(rootArg, options, () => {
+            discovered += 1;
+          })
+        );
+      try {
+        createTranslator();
+        await flushAsync();
+
+        // 唯一布局读取 = 祖先walk(3) + 子节点(2100) = 2103 < 4096：
+        // 全量发现且零耗尽诊断。
+        expect(discovered).toBe(2100);
+        expect(countWarnsContaining(warnSpy, "scan-budget-layout")).toBe(0);
+      } finally {
+        spy.mockRestore();
+        warnSpy.mockRestore();
+      }
+    }, 60000);
+
+    test("window-exhausted drops are re-driven by the bounded overflow fallback", async () => {
+      echoTranslate();
+      document.body.innerHTML = '<main id="root"><p>Seed paragraph.</p></main>';
+      const warnSpy = jest.spyOn(console, "warn").mockImplementation(() => {});
+      try {
+        createTranslator();
+        await flushAsync();
+        const root = document.querySelector("#root");
+        // 单次交付 65 条 childList 记录：窗口（64）入队后，第 65 个目标
+        // 被窗口闸门丢弃；溢出集合须把它经队列机制重驱动进翻译。
+        for (let i = 0; i < 65; i++) {
+          const div = document.createElement("div");
+          div.textContent = `Rescue paragraph ${i}.`;
+          root.appendChild(div);
+        }
+        await flushMutations();
+        expect(
+          apiTranslate.mock.calls.some(([args]) =>
+            String(args.text).includes("Rescue paragraph 64.")
+          )
+        ).toBe(true);
+        // 窗口超限诊断至多一条。
+        expect(
+          countWarnsContaining(warnSpy, "rescan-window-limit")
+        ).toBeLessThanOrEqual(1);
+      } finally {
+        warnSpy.mockRestore();
+      }
+    }, 60000);
+
+    test("a delivery larger than the shared callback budget still reaches the overflow fallback", async () => {
+      echoTranslate();
+      document.body.innerHTML = '<main id="root"><p>Seed paragraph.</p></main>';
+      try {
+        createTranslator();
+        await flushAsync();
+        const root = document.querySelector("#root");
+        // 8500 条记录超过单循环预算 8192：入队循环必须独立获得完整预算；
+        // 窗口丢弃的前 64 个目标（div_64..div_127）经溢出集合重驱动。
+        for (let i = 0; i < 8500; i++) {
+          const div = document.createElement("div");
+          div.textContent = `Rescue paragraph ${i}.`;
+          root.appendChild(div);
+        }
+        await flushMutations();
+        expect(
+          apiTranslate.mock.calls.some(([args]) =>
+            String(args.text).includes("Rescue paragraph 100.")
+          )
+        ).toBe(true);
+      } finally {
+        apiTranslate.mockClear();
+      }
+    }, 120000);
+
+    test("a burst beyond window and overflow capacity still discovers every target via the root fallback", async () => {
+      echoTranslate();
+      document.body.innerHTML = '<main id="root"><p>Seed paragraph.</p></main>';
+      try {
+        createTranslator();
+        await flushAsync();
+        const root = document.querySelector("#root");
+        // 单次交付 200 个目标：窗口（64）入队、溢出集合（64）承接、其余
+        // 被丢弃；排空后的有界根兜底扫必须把全部目标最终送入翻译。
+        for (let i = 0; i < 200; i++) {
+          const div = document.createElement("div");
+          div.textContent = `Rescue paragraph ${i}.`;
+          root.appendChild(div);
+        }
+        await flushMutations();
+        await flushAsync();
+        for (const i of [0, 64, 128, 199]) {
+          expect(
+            apiTranslate.mock.calls.some(([args]) =>
+              String(args.text).includes(`Rescue paragraph ${i}.`)
+            )
+          ).toBe(true);
+        }
+      } finally {
+        apiTranslate.mockClear();
+      }
+    }, 60000);
+
+    test("enable() after an open circuit rescans and recovers mutations missed during the outage", async () => {
+      echoTranslate();
+      document.body.innerHTML =
+        '<main id="root"><p>Initial paragraph.</p></main>';
+      const translationTargets = require("./translationTargets");
+      const realVisit = translationTargets.visitTranslationTargets;
+      let failMode = false;
+      const isBoomRoot = (node) => {
+        try {
+          return Boolean(
+            node?.nodeType === 1 &&
+              (node.matches?.("[data-boom]") ||
+                node.querySelector?.("[data-boom]") ||
+                node.closest?.("[data-boom]"))
+          );
+        } catch {
+          return false;
+        }
+      };
+      const spy = jest
+        .spyOn(translationTargets, "visitTranslationTargets")
+        .mockImplementation((root, options, visit) => {
+          if (failMode && isBoomRoot(root)) {
+            throw new Error("injected rescan failure");
+          }
+          return realVisit(root, options, visit);
+        });
+      try {
+        const translator = createTranslator();
+        await flushMutations();
+        expect(apiTranslate).toHaveBeenCalled();
+
+        // 三个连续的失败重扫批次（同一异常源）打开熔断。
+        failMode = true;
+        document
+          .querySelector("#root")
+          .insertAdjacentHTML(
+            "beforeend",
+            "<div data-boom><p>Boom one.</p></div>"
+          );
+        await flushMutations();
+        document
+          .querySelector("[data-boom]")
+          .insertAdjacentHTML("beforeend", "<p>Boom two.</p>");
+        await flushMutations();
+        document
+          .querySelector("[data-boom]")
+          .insertAdjacentHTML("beforeend", "<p>Boom three.</p>");
+        await flushMutations();
+
+        // 熔断打开：新内容既不入队也不翻译。
+        failMode = false;
+        document
+          .querySelector("#root")
+          .insertAdjacentHTML("beforeend", "<p>During outage.</p>");
+        await flushMutations();
+        expect(
+          apiTranslate.mock.calls.some(([args]) =>
+            String(args.text).includes("During outage.")
+          )
+        ).toBe(false);
+
+        // disable→enable 往返：熔断开代表熔断期存在未记录的扫描缺口，
+        // enable 必须走全量重扫恢复该内容。
+        translator.disable();
+        translator.enable();
+        await flushMutations();
+        expect(
+          apiTranslate.mock.calls.some(([args]) =>
+            String(args.text).includes("During outage.")
+          )
+        ).toBe(true);
+      } finally {
+        spy.mockRestore();
+      }
+    }, 30000);
+
+    test("empty and malformed rule selectors survive a mutation storm without exception floods", async () => {
+      echoTranslate();
+      let html = "Deep nested source text.";
+      for (let i = 0; i < 40; i++) html = `<span>${html}</span>`;
+      document.body.innerHTML = `<main id="root">${html}</main>`;
+      const matchesSpy = jest.spyOn(Element.prototype, "matches");
+      const warnSpy = jest.spyOn(console, "warn").mockImplementation(() => {});
+      const uncaught = [];
+      try {
+        const translator = createTranslator({
+          keepSelector: "",
+          ignoreSelector: "",
+        });
+        await flushAsync();
+        translator.updateRule({ ignoreSelector: "[", keepSelector: "  " });
+        const root = document.querySelector("#root");
+        for (let i = 0; i < 2000; i++) {
+          const p = document.createElement("p");
+          p.textContent = `Storm paragraph ${i}.`;
+          root.appendChild(p);
+        }
+        try {
+          await flushMutations();
+        } catch (err) {
+          uncaught.push(err?.message || String(err));
+        }
+        expect(uncaught).toEqual([]);
+        // 空选择器不得触发逐节点 Element.matches("")。
+        expect(
+          matchesSpy.mock.calls.filter(([selector]) => selector === "").length
+        ).toBe(0);
+        // 畸形串按串单次告警。
+        expect(
+          countWarnsContaining(warnSpy, "invalid ignoreSelector")
+        ).toBeLessThanOrEqual(1);
+      } finally {
+        matchesSpy.mockRestore();
+        warnSpy.mockRestore();
+      }
+    }, 60000);
+
+    test("scans a deeply nested local HTML page without throwing or request storms", async () => {
+      echoTranslate();
+      document.body.innerHTML = [
+        '<main id="root" role="main">',
+        '<nav aria-label="tools"><ul><li><a href="#a">Tool one</a></li></ul></nav>',
+        '<section aria-hidden="true" style="display:none"><p>Hidden region.</p></section>',
+        "<article><div><div><div><div><div><div><div><div>",
+        "<p>Nested article body text.</p>",
+        "</div></div></div></div></div></div></div></div>",
+        "</article>",
+        "</main>",
+      ].join("");
+      const uncaught = [];
+      try {
+        createTranslator();
+        await flushAsync();
+        document.querySelector("article p").textContent = "Edited nested body.";
+        await flushMutations();
+        expect(uncaught).toEqual([]);
+        // 正向活性：嵌套正文进入翻译请求。
+        expect(
+          apiTranslate.mock.calls.some(([args]) =>
+            String(args.text).includes("Nested article body")
+          )
+        ).toBe(true);
+        // 有界请求数：无重扫风暴。
+        expect(apiTranslate.mock.calls.length).toBeLessThan(50);
+      } catch (err) {
+        uncaught.push(err?.message || String(err));
+        expect(uncaught).toEqual([]);
+      }
+    }, 30000);
+
+    test("stale idle callbacks from a replaced queue or editor pause do not wedge rescans", async () => {
+      echoTranslate();
+      document.body.innerHTML = '<main id="root"><p>Seed paragraph.</p></main>';
+      const appendPara = (text) => {
+        const p = document.createElement("p");
+        p.textContent = text;
+        document.querySelector("#root").appendChild(p);
+      };
+      try {
+        const translator = createTranslator();
+        await flushMutations();
+
+        // 队列替换：rescan() 后过期的空闲回调不得卡死队列。
+        appendPara("Queued before rescan.");
+        translator.rescan();
+        await flushAsync();
+        apiTranslate.mockClear();
+        appendPara("Queued after rescan.");
+        await flushMutations();
+        expect(
+          apiTranslate.mock.calls.some(([args]) =>
+            String(args.text).includes("Queued after rescan.")
+          )
+        ).toBe(true);
+
+        // editorPaused：暂停/恢复期间过期的空闲回调不得卡死队列。
+        apiTranslate.mockClear();
+        appendPara("Queued before pause.");
+        translator.setRuleEditingPreview(false);
+        translator.setRuleEditingPreview(true);
+        await flushAsync();
+        appendPara("Queued after resume.");
+        await flushMutations();
+        expect(
+          apiTranslate.mock.calls.some(([args]) =>
+            String(args.text).includes("Queued after resume.")
+          )
+        ).toBe(true);
+      } finally {
+        apiTranslate.mockClear();
+      }
+    }, 30000);
+
+    test("stop and enable reset the rescan circuit after consecutive errors", async () => {
+      echoTranslate();
+      document.body.innerHTML =
+        '<main id="root"><p>Initial paragraph.</p></main>';
+      const warnSpy = jest.spyOn(console, "warn").mockImplementation(() => {});
+      const translationTargets = require("./translationTargets");
+      const realVisit = translationTargets.visitTranslationTargets;
+      let failMode = false;
+      const isBoomRoot = (node) => {
+        try {
+          return Boolean(
+            node?.nodeType === 1 &&
+              (node.matches?.("[data-boom]") ||
+                node.querySelector?.("[data-boom]") ||
+                node.closest?.("[data-boom]"))
+          );
+        } catch {
+          return false;
+        }
+      };
+      const spy = jest
+        .spyOn(translationTargets, "visitTranslationTargets")
+        .mockImplementation((root, options, visit) => {
+          if (failMode && isBoomRoot(root)) {
+            throw new Error("injected rescan failure");
+          }
+          return realVisit(root, options, visit);
+        });
+      try {
+        const translator = createTranslator();
+        await flushMutations();
+
+        // 三连败打开熔断。
+        failMode = true;
+        document
+          .querySelector("#root")
+          .insertAdjacentHTML(
+            "beforeend",
+            "<div data-boom><p>Boom one.</p></div>"
+          );
+        await flushMutations();
+        document
+          .querySelector("[data-boom]")
+          .insertAdjacentHTML("beforeend", "<p>Boom two.</p>");
+        await flushMutations();
+        document
+          .querySelector("[data-boom]")
+          .insertAdjacentHTML("beforeend", "<p>Boom three.</p>");
+        await flushMutations();
+
+        // 熔断打开：自动重扫停止。
+        failMode = false;
+        apiTranslate.mockClear();
+        document
+          .querySelector("#root")
+          .insertAdjacentHTML("beforeend", "<p>While tripped.</p>");
+        await flushMutations();
+        expect(
+          apiTranslate.mock.calls.some(([args]) =>
+            String(args.text).includes("While tripped.")
+          )
+        ).toBe(false);
+
+        // stop → enable 复位熔断，自动重扫恢复。
+        translator.stop();
+        translator.enable();
+        await flushAsync();
+        document
+          .querySelector("#root")
+          .insertAdjacentHTML("beforeend", "<p>After reset.</p>");
+        await flushMutations();
+        expect(
+          apiTranslate.mock.calls.some(([args]) =>
+            String(args.text).includes("After reset.")
+          )
+        ).toBe(true);
+      } finally {
+        spy.mockRestore();
+        warnSpy.mockRestore();
+      }
+    }, 30000);
+
+    test("previewRule under budget stays read-only and does not wedge live rescans", async () => {
+      echoTranslate();
+      const paragraphs = Array.from(
+        { length: 50 },
+        (_, i) => `<p>Preview paragraph ${i}.</p>`
+      ).join("");
+      document.body.innerHTML = `<main id="root">${paragraphs}</main>`;
+      const translator = createTranslator();
+      await flushAsync();
+
+      // 重复预览不抛、目标非空（预算机制对预览透明）。
+      for (let i = 0; i < 5; i++) {
+        const preview = translator.previewRule();
+        expect(preview.targets.length).toBeGreaterThan(0);
+      }
+
+      // 预览后实时重扫正常：预览未破坏队列/熔断/预算状态。
+      apiTranslate.mockClear();
+      document
+        .querySelector("#root")
+        .insertAdjacentHTML(
+          "beforeend",
+          "<p>Live paragraph after preview.</p>"
+        );
+      await flushMutations();
+      expect(
+        apiTranslate.mock.calls.some(([args]) =>
+          String(args.text).includes("Live paragraph after preview.")
+        )
+      ).toBe(true);
+    }, 30000);
+
+    test("scan continuation discovers an over-budget DOM through bounded idle segments", async () => {
+      document.body.innerHTML = '<main id="root"></main>';
+      const root = document.querySelector("#root");
+      // 4500 unique layout reads exceed MAX_LAYOUT_READS_PER_SCAN (4096),
+      // so the first scan must truncate and hand the tail to idle segments.
+      for (let i = 0; i < 4500; i++) {
+        const p = document.createElement("p");
+        p.textContent = `Block paragraph ${i}.`;
+        root.appendChild(p);
+      }
+      const warnSpy = jest.spyOn(console, "warn").mockImplementation(() => {});
+      const translationTargets = require("./translationTargets");
+      const realVisit = translationTargets.visitTranslationTargets;
+      let scanCount = 0;
+      const discovered = new Set();
+      const spy = jest
+        .spyOn(translationTargets, "visitTranslationTargets")
+        .mockImplementation((rootArg, options, visit) => {
+          scanCount += 1;
+          // Count discovered targets without entering the observe/translate
+          // chain: the object of this lock is traversal coverage, not the
+          // request pipeline.
+          return realVisit(rootArg, options, (node) => {
+            if (node.nodeType === 1) discovered.add(node);
+          });
+        });
+      try {
+        createTranslator();
+        await flushMutations();
+        await flushMutations();
+
+        // Continuation fired: more than the single initial scan.
+        expect(scanCount).toBeGreaterThanOrEqual(2);
+        expect(scanCount).toBeLessThanOrEqual(10);
+        // Eventual coverage reaches both the first and the last block.
+        expect(discovered.has(root.firstElementChild)).toBe(true);
+        expect(discovered.has(root.lastElementChild)).toBe(true);
+        expect(discovered.size).toBe(4500);
+        // Exhaustion was diagnosed (the layout pool is the limiter).
+        expect(
+          countWarnsContaining(warnSpy, "scan-budget-layout")
+        ).toBeGreaterThanOrEqual(1);
+      } finally {
+        spy.mockRestore();
+        warnSpy.mockRestore();
+      }
+    }, 120000);
+
+    test("scan continuation is aborted by stop and a fresh translator scans normally", async () => {
+      echoTranslate();
+      document.body.innerHTML = '<main id="root"><p>Seed paragraph.</p></main>';
+      const translationTargets = require("./translationTargets");
+      const realVisit = translationTargets.visitTranslationTargets;
+      let cursorCalls = 0;
+      const spy = jest
+        .spyOn(translationTargets, "visitTranslationTargets")
+        .mockImplementation((rootArg, options, visit) => {
+          if (options.cursor) {
+            cursorCalls += 1;
+            return realVisit(rootArg, options, visit);
+          }
+          // Emit a breakpoint so a continuation is scheduled.
+          return { pending: [rootArg], pushedBack: rootArg };
+        });
+      const uncaught = [];
+      try {
+        const translator = createTranslator();
+        // Continuation is pending (idle timer not yet fired).
+        translator.stop();
+        try {
+          await flushMutations();
+        } catch (err) {
+          uncaught.push(err?.message || String(err));
+        }
+        expect(uncaught).toEqual([]);
+        // stop() reset the cursor map and the pending flag, voiding the
+        // stale idle callback: no continuation segment runs.
+        expect(cursorCalls).toBe(0);
+      } finally {
+        spy.mockRestore();
+      }
+
+      // A fresh translator (real scan path) discovers the seed paragraph.
+      apiTranslate.mockClear();
+      createTranslator();
+      await flushMutations();
+      expect(apiTranslate).toHaveBeenCalled();
+    }, 30000);
+
+    test("scan continuation contains thrown errors through the rescan circuit breaker", async () => {
+      echoTranslate();
+      document.body.innerHTML =
+        "<section><p>Region A.</p></section>" +
+        "<section><p>Region B.</p></section>" +
+        "<section><p>Region C.</p></section>";
+      const warnSpy = jest.spyOn(console, "warn").mockImplementation(() => {});
+      const translationTargets = require("./translationTargets");
+      let cursorAttempts = 0;
+      let failMode = true;
+      const spy = jest
+        .spyOn(translationTargets, "visitTranslationTargets")
+        .mockImplementation((rootArg, options) => {
+          if (options.cursor) {
+            cursorAttempts += 1;
+            if (failMode) throw new Error("injected continuation failure");
+            return undefined;
+          }
+          return { pending: [rootArg], pushedBack: rootArg };
+        });
+      const uncaught = [];
+      try {
+        const translator = createTranslator({ rootsSelector: "section" });
+        // Three roots each hold a breakpoint; one idle pass runs three
+        // continuation segments, each throwing (consecutive errors).
+        try {
+          await flushMutations();
+        } catch (err) {
+          uncaught.push(err?.message || String(err));
+        }
+        expect(cursorAttempts).toBe(3);
+        // Errors are contained inside the idle callback, never escaping.
+        expect(uncaught).toEqual([]);
+        // Same-source diagnostic is deduplicated to at most one.
+        expect(
+          countWarnsContaining(warnSpy, "injected continuation failure")
+        ).toBeLessThanOrEqual(1);
+
+        // Circuit open: a further mutation cannot enqueue a new scan, so no
+        // new continuation runs.
+        cursorAttempts = 0;
+        const extra = document.createElement("section");
+        extra.innerHTML = "<p>Region D.</p>";
+        document.body.appendChild(extra);
+        try {
+          await flushMutations();
+        } catch (err) {
+          uncaught.push(err?.message || String(err));
+        }
+        expect(cursorAttempts).toBe(0);
+
+        // Manual rescan resets the breaker; continuation runs again.
+        failMode = false;
+        cursorAttempts = 0;
+        translator.rescan();
+        await flushMutations();
+        expect(cursorAttempts).toBeGreaterThan(0);
+      } finally {
+        spy.mockRestore();
+        warnSpy.mockRestore();
+      }
+    }, 30000);
+
+    test("detached root invalidates a pending continuation", async () => {
+      echoTranslate();
+      const translationTargets = require("./translationTargets");
+      let cursorCalls = 0;
+      const spy = jest
+        .spyOn(translationTargets, "visitTranslationTargets")
+        .mockImplementation((rootArg, options) => {
+          if (options.cursor) {
+            cursorCalls += 1;
+            return undefined;
+          }
+          return { pending: [rootArg], pushedBack: rootArg };
+        });
+      try {
+        // Detached before the idle callback: the gate drops the dead tree.
+        document.body.innerHTML =
+          '<main id="root"><p>Seed paragraph.</p></main>';
+        const dead = document.querySelector("#root");
+        createTranslator();
+        dead.remove();
+        cursorCalls = 0;
+        await flushMutations();
+        expect(cursorCalls).toBe(0);
+
+        // Connected root: the continuation segment does run (wiring lock).
+        document.body.innerHTML =
+          '<main id="root"><p>Live paragraph.</p></main>';
+        cursorCalls = 0;
+        createTranslator();
+        await flushMutations();
+        expect(cursorCalls).toBeGreaterThan(0);
+      } finally {
+        spy.mockRestore();
+        apiTranslate.mockClear();
+      }
+    }, 30000);
+
+    test("successful pass breaks consecutive failure streak across drivers", async () => {
+      echoTranslate();
+      document.body.innerHTML =
+        "<section><p>Region A.</p></section>" +
+        "<section><p>Region B.</p></section>" +
+        "<section><p>Region C.</p></section>" +
+        "<section><p>Region D.</p></section>" +
+        "<section><p>Region E.</p></section>";
+      const translationTargets = require("./translationTargets");
+      const realVisit = translationTargets.visitTranslationTargets;
+      // fail / ok / fail / ok / fail: never three consecutive failures,
+      // so the circuit must stay open (no automatic rescan shutdown).
+      const pattern = [true, false, true, false, true];
+      let cursorAttempts = 0;
+      const spy = jest
+        .spyOn(translationTargets, "visitTranslationTargets")
+        .mockImplementation((rootArg, options, visit) => {
+          if (options.cursor) {
+            const shouldFail = pattern[cursorAttempts];
+            cursorAttempts += 1;
+            if (shouldFail) throw new Error("injected alternating failure");
+            return undefined;
+          }
+          // Real scanning on initial/root passes so translation requests are
+          // actually issued, while still supplying a breakpoint for continuation.
+          realVisit(rootArg, options, visit);
+          return { pending: [rootArg], pushedBack: rootArg };
+        });
+      try {
+        createTranslator({ rootsSelector: "section" });
+        await flushMutations();
+        expect(cursorAttempts).toBe(5);
+
+        // A subsequent mutation inside an observed root still translates: the
+        // breaker never tripped.
+        apiTranslate.mockClear();
+        const extra = document.createElement("p");
+        extra.textContent = "Still alive.";
+        document.querySelector("section").appendChild(extra);
+        await flushMutations();
+        expect(
+          apiTranslate.mock.calls.some(([args]) =>
+            String(args.text).includes("Still alive.")
+          )
+        ).toBe(true);
+      } finally {
+        spy.mockRestore();
+        apiTranslate.mockClear();
+      }
+    }, 30000);
+  });
+
+  test("rescan circuit invariant is owned by a single #runScan choke point", () => {
+    const source = fs.readFileSync(
+      path.join(__dirname, "translator.js"),
+      "utf8"
+    );
+    const count = (needle) => source.split(needle).length - 1;
+    // Success clear lives only in #runScan and #resetRescanBudgets;
+    // failure increment and the choke point definition are unique.
+    expect(count("this.#rescanConsecutiveErrors = 0;")).toBe(2);
+    expect(count("this.#recordRescanError(")).toBe(1);
+    expect(count("#runScan(pass) {")).toBe(1);
+    // Every scan driver is routed through #runScan (5 drivers).
+    expect(count("this.#runScan(")).toBe(5);
+  });
+
+  test("enable()'s pending-work check enumerates every reset-cleared scan state", () => {
+    const source = fs.readFileSync(
+      path.join(__dirname, "translator.js"),
+      "utf8"
+    );
+    const count = (needle) => source.split(needle).length - 1;
+    // 判据单一枚举点：helper 定义恰一处、enable 接线恰一处、
+    // 游标直查仅存于 helper 内。
+    expect(count("#hasPendingScanWork() {")).toBe(1);
+    expect(count("this.#hasPendingScanWork()")).toBe(1);
+    expect(count("this.#scanCursors.size > 0")).toBe(1);
+    const helper = source.match(/#hasPendingScanWork\(\) \{[\s\S]*?\n  \}/);
+    expect(helper).not.toBeNull();
+    for (const needle of [
+      "this.#scanCursors.size",
+      "this.#rescanCircuitOpen",
+      "this.#overflowScanPending",
+      "this.#overflowRescanQueue.size",
+      "this.#overflowRootScanNeeded",
+    ]) {
+      expect(helper[0]).toContain(needle);
+    }
+    // 复位路径必须同步清除丢弃追踪标志。
+    const reset = source.match(/#resetRescanBudgets\(\) \{[\s\S]*?\n  \}/);
+    expect(reset).not.toBeNull();
+    expect(reset[0]).toContain("this.#overflowRootScanNeeded = false;");
   });
 });
