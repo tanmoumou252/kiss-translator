@@ -4,10 +4,16 @@ import { CacheProvider } from "@emotion/react";
 import createCache from "@emotion/cache";
 import { logger } from "./log";
 import {
+  disposeShadowHost,
   isolateShadowHost,
   mountShadowHost,
   setShadowHostVisible,
 } from "./shadowHost";
+
+// 每次脚本求值领取唯一的求值周期标识，写入宿主的 data-kiss-ui 属性值
+// （标记的存在性语义不变；值槽由空串演进为求值戳）。标识仅作求值区分，
+// 不作保密用途；随机段保证同一隔离世界内重复注入严格互异。
+const EVALUATION_EPOCH = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
 
 export default class ShadowDomManager {
   #hostElement = null;
@@ -100,6 +106,11 @@ export default class ShadowDomManager {
       this.#reactRoot.unmount();
     }
 
+    // 宿主可能由同一求值周期的另一实例挂载（协作复用分支仅接管引用）。
+    // 移除前先 dispose：派发 dispose 事件触发所有者的 cleanup，移除其
+    // 文档级监听，避免后续 fullscreenchange 把已移除的宿主重新挂回。
+    // dispose 幂等，对所有者自身的卸载路径无副作用。
+    disposeShadowHost(this.#hostElement);
     this.#hostElement.remove();
 
     this.#hostElement = null;
@@ -123,9 +134,34 @@ export default class ShadowDomManager {
   }
 
   #mount(props) {
+    const existing = document.getElementById(this._id);
+    let foreignHost = null;
+
+    if (existing?.hasAttribute("data-kiss-ui")) {
+      const stamp = existing.getAttribute("data-kiss-ui");
+      if (
+        stamp === EVALUATION_EPOCH &&
+        existing.isConnected &&
+        existing.shadowRoot
+      ) {
+        // 同一求值周期的宿主：复用既有元素与其 Shadow DOM 和渲染树，
+        // 仅接管引用；挂载生命周期仍归原实例，避免二次 attachShadow 抛错
+        // 与重复创建 React root。
+        this.#hostElement = existing;
+        this.#renderProps = props;
+        return;
+      }
+      // 戳非当前求值（含旧格式空串戳），或戳相同但宿主残缺（断连 / 无
+      // shadowRoot）：视为更早求值周期的残留或残缺宿主，待新宿主构建
+      // 完成后退役。
+      foreignHost = existing;
+    }
+
+    // 先完整构建新宿主，再退役旧宿主：构建中途抛错时旧宿主仍留在文档中
+    // 可用，show() 的 catch 经 #unmount 清理半成品新宿主。
     const host = document.createElement("div");
     host.id = this._id;
-    host.setAttribute("data-kiss-ui", "");
+    host.setAttribute("data-kiss-ui", EVALUATION_EPOCH);
     if (this._className) {
       host.className = this._className;
     }
@@ -144,6 +180,11 @@ export default class ShadowDomManager {
     this.#renderProps = props;
     this.#reactRoot = ReactDOM.createRoot(appRoot);
     this.#refreshStyles();
+
+    if (foreignHost && foreignHost !== host) {
+      disposeShadowHost(foreignHost);
+      foreignHost.remove();
+    }
   }
 
   #refreshStyles() {

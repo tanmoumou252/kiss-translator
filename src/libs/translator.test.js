@@ -14133,9 +14133,13 @@ describe("Translator rule styles", () => {
     expect(count("this.#deferredRescans.set(")).toBe(1);
     expect(count("this.#deferredRootRecovery = true")).toBe(1);
     // 负载满的 else 分支无条件提升失效+发现责任（不因 preserve 标志丢失发现）。
-    const defer = source.match(/#deferRescan\(target, preserveTranslations, preserveDescendants\) \{[\s\S]*?\n  \}/);
+    const defer = source.match(
+      /#deferRescan\(target, preserveTranslations, preserveDescendants\) \{[\s\S]*?\n  \}/
+    );
     expect(defer).not.toBeNull();
-    expect(defer[0]).toMatch(/\} else \{\s*\/\/[\s\S]*?this\.#deferredRootRecovery = true;/);
+    expect(defer[0]).toMatch(
+      /\} else \{\s*\/\/[\s\S]*?this\.#deferredRootRecovery = true;/
+    );
     // 失效责任与发现绑定：根兜底直接清理 root 旧译文并失效处理态，先失效再发现，
     // 不依赖向上查找变更容器。
     const drain = source.match(/#scheduleOverflowRescan\(\) \{[\s\S]*?\n  \}/);
@@ -14164,7 +14168,10 @@ describe("Translator rule styles", () => {
     // 交付资格单一闸门：两个扫描驱动（初扫/续扫）的 visit 回调均经 #scanDelivery，
     // 驱动体内零直连 #startObserveNode（纯文本预处理 chunk 观察不在扫描交付面）。
     expect(count("(node) => this.#scanDelivery(node)")).toBe(2);
-    for (const method of ["#scanNode(rootNode)", "#scheduleScanContinuation()"]) {
+    for (const method of [
+      "#scanNode(rootNode)",
+      "#scheduleScanContinuation()",
+    ]) {
       const body = source.match(
         new RegExp(`${method.replace(/[()]/g, "\\$&")} \\{[\\s\\S]*?\\n  \\}`)
       );

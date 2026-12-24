@@ -163,4 +163,23 @@ describe("FabManager temporary shortcut", () => {
     pressShortcut();
     expect(manager.isVisible).toBe(true);
   });
+
+  test("renders only one FAB host when two managers mount in the same document", () => {
+    let first;
+    act(() => {
+      first = new FabManager({
+        processActions: jest.fn(),
+        fabConfig: { isHide: false },
+      });
+      manager = new FabManager({
+        processActions: jest.fn(),
+        fabConfig: { isHide: false },
+      });
+
+      expect(document.querySelectorAll(`#${APP_CONSTS.fabID}`)).toHaveLength(1);
+      expect(manager.isVisible).toBe(true);
+    });
+
+    expect(document.getElementById(APP_CONSTS.fabID)).not.toBeNull();
+  });
 });

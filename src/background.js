@@ -617,13 +617,30 @@ async function updateCspRules({ csplist, orilist }) {
   }
 }
 
+let msgDisplayScriptRegistration = null;
+
 /**
  * 在 Thunderbird (雷鸟邮件客户端) 中注册脚本，实现邮件正文区域的注入翻译。
+ * 同一后台页会话内多次触发（安装/更新后 onInstalled 与 onStartup 先后到达）
+ * 只注册一次；注册失败时清除缓存并记录日志，允许后续启动事件重试。
  */
 async function registerMsgDisplayScript() {
-  await messenger.messageDisplayScripts.register({
-    js: [{ file: "/content.js" }],
-  });
+  if (msgDisplayScriptRegistration) {
+    return msgDisplayScriptRegistration;
+  }
+  // Promise.resolve().then 使 API 缺失时的同步 TypeError 同样落入 catch，
+  // 避免异常穿透 await 打断调用方监听器内其后的初始化步骤。
+  msgDisplayScriptRegistration = Promise.resolve()
+    .then(() =>
+      messenger.messageDisplayScripts.register({
+        js: [{ file: "/content.js" }],
+      })
+    )
+    .catch((error) => {
+      msgDisplayScriptRegistration = null;
+      logger.child("background").warn("register message display script", error);
+    });
+  return msgDisplayScriptRegistration;
 }
 
 /**
@@ -662,7 +679,7 @@ browser.runtime.onInstalled.addListener(async () => {
 
   // 在 Thunderbird 场景下注册特定的邮件脚本
   if (process.env.REACT_APP_CLIENT === CLIENT_THUNDERBIRD) {
-    registerMsgDisplayScript();
+    await registerMsgDisplayScript();
   }
 
   const { contextMenuType, csplist, orilist, subrulesList } =
@@ -697,7 +714,7 @@ browser.runtime.onStartup.addListener(async () => {
   }
 
   if (process.env.REACT_APP_CLIENT === CLIENT_THUNDERBIRD) {
-    registerMsgDisplayScript();
+    await registerMsgDisplayScript();
   }
 
   // REVIEW: 针对“Firefox 重启后菜单消失”的系统 Bug，此处在启动时必须重新添加一次 addContextMenus

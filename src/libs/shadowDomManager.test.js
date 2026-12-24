@@ -1,6 +1,7 @@
 import React, { act, useState } from "react";
 import styled from "@emotion/styled";
 import ShadowDomManager from "./shadowDomManager";
+import { SHADOW_HOST_ATTRIBUTE } from "./shadowHost";
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -14,6 +15,10 @@ function CounterPanel({ label = "" }) {
       {count}
     </CounterButton>
   );
+}
+
+function StaticPanel() {
+  return null;
 }
 
 describe("ShadowDomManager fullscreen lifecycle", () => {
@@ -218,5 +223,297 @@ describe("ShadowDomManager fullscreen lifecycle", () => {
     pageElements.push(host);
     enterFullscreen(document.body);
     expect(host.parentElement).toBe(document.documentElement);
+  });
+
+  test("does not resurrect a host after the reusing manager destroys it", () => {
+    const owner = createManager();
+    const host = document.getElementById("fullscreen-panel");
+
+    const reuser = createManager();
+    expect(document.getElementById("fullscreen-panel")).toBe(host);
+
+    act(() => reuser.destroy());
+    expect(host.isConnected).toBe(false);
+    expect(host.getAttribute(SHADOW_HOST_ATTRIBUTE)).toBe("disposed");
+
+    enterFullscreen(document.body);
+    expect(document.getElementById("fullscreen-panel")).toBeNull();
+    expect(host.parentElement).toBeNull();
+    expect(owner.isVisible).toBe(false);
+  });
+});
+
+describe("ShadowDomManager duplicate mount guard", () => {
+  let managers;
+  let pageElements;
+
+  beforeEach(() => {
+    managers = [];
+    pageElements = [];
+  });
+
+  afterEach(() => {
+    act(() => managers.forEach((manager) => manager.destroy()));
+    pageElements.forEach((element) => element.remove());
+  });
+
+  function createManager() {
+    const manager = new ShadowDomManager({
+      id: "fullscreen-panel",
+      reactComponent: CounterPanel,
+    });
+    managers.push(manager);
+    return manager;
+  }
+
+  test("reuses an existing host with the same id instead of mounting a second one", () => {
+    const first = createManager();
+    act(() => first.show());
+    const host = document.getElementById("fullscreen-panel");
+
+    const second = createManager();
+    expect(() => act(() => second.show())).not.toThrow();
+
+    expect(document.querySelectorAll("#fullscreen-panel")).toHaveLength(1);
+    expect(document.getElementById("fullscreen-panel")).toBe(host);
+    expect(second.isVisible).toBe(true);
+    expect(
+      host.shadowRoot.querySelectorAll(".fullscreen-panel_wrapper")
+    ).toHaveLength(1);
+  });
+
+  test("does not hijack a page-owned element with the same id", () => {
+    const pageElement = document.createElement("div");
+    pageElement.id = "fullscreen-panel";
+    document.body.appendChild(pageElement);
+    pageElements.push(pageElement);
+
+    const manager = createManager();
+    act(() => manager.show());
+
+    expect(document.querySelectorAll("#fullscreen-panel")).toHaveLength(2);
+    expect(pageElement.shadowRoot).toBeNull();
+    expect(manager.isVisible).toBe(true);
+  });
+
+  test("retires a leftover shell without a shadow root instead of leaving it in place", () => {
+    const shell = document.createElement("div");
+    shell.id = "fullscreen-panel";
+    shell.setAttribute("data-kiss-ui", "");
+    document.body.appendChild(shell);
+    pageElements.push(shell);
+
+    const manager = createManager();
+    act(() => manager.show());
+
+    expect(document.querySelectorAll("#fullscreen-panel")).toHaveLength(1);
+    expect(shell.shadowRoot).toBeNull();
+    expect(manager.isVisible).toBe(true);
+    expect(
+      document.querySelectorAll("#fullscreen-panel")[0].shadowRoot
+    ).not.toBeNull();
+    expect(shell.isConnected).toBe(false);
+    expect(shell.getAttribute(SHADOW_HOST_ATTRIBUTE)).toBe("disposed");
+  });
+
+  test("lets the first manager rebuild its host after a reusing manager destroys it", () => {
+    const first = createManager();
+    act(() => first.show());
+    const originalHost = document.getElementById("fullscreen-panel");
+
+    const second = createManager();
+    act(() => second.show());
+    act(() => second.destroy());
+
+    expect(document.getElementById("fullscreen-panel")).toBeNull();
+    expect(first.isVisible).toBe(false);
+
+    act(() => first.show());
+    const rebuiltHost = document.getElementById("fullscreen-panel");
+    expect(rebuiltHost).not.toBeNull();
+    expect(rebuiltHost).not.toBe(originalHost);
+    expect(first.isVisible).toBe(true);
+  });
+});
+
+describe("ShadowDomManager host ownership", () => {
+  let managers;
+  let pageElements;
+
+  beforeEach(() => {
+    managers = [];
+    pageElements = [];
+  });
+
+  afterEach(() => {
+    managers.forEach(({ manager, runAct }) => runAct(() => manager.destroy()));
+    pageElements.forEach((element) => element.remove());
+  });
+
+  function createManager(
+    ManagerClass = ShadowDomManager,
+    options = {},
+    runAct = act
+  ) {
+    const manager = new ManagerClass({
+      id: "fullscreen-panel",
+      reactComponent: CounterPanel,
+      ...options,
+    });
+    managers.push({ manager, runAct });
+    return manager;
+  }
+
+  function addForeignHost(stamp, withShadowRoot = true) {
+    const host = document.createElement("div");
+    host.id = "fullscreen-panel";
+    host.setAttribute("data-kiss-ui", stamp);
+    if (withShadowRoot) {
+      const root = host.attachShadow({ mode: "open" });
+      const leftover = document.createElement("div");
+      leftover.className = "foreign-wrapper";
+      root.appendChild(leftover);
+    }
+    document.body.appendChild(host);
+    pageElements.push(host);
+    return host;
+  }
+
+  test("T-OWN-1 retires an unregistered leftover host with an empty stamp", () => {
+    const leftover = addForeignHost("");
+    const manager = createManager();
+    act(() => manager.show());
+
+    const host = document.getElementById("fullscreen-panel");
+    expect(leftover.isConnected).toBe(false);
+    expect(leftover.getAttribute(SHADOW_HOST_ATTRIBUTE)).toBe("disposed");
+    expect(document.querySelectorAll("#fullscreen-panel")).toHaveLength(1);
+    expect(host).not.toBe(leftover);
+    expect(host.getAttribute("data-kiss-ui")).not.toBe("");
+    expect(host.shadowRoot.querySelector(".foreign-wrapper")).toBeNull();
+    expect(manager.isVisible).toBe(true);
+  });
+
+  test("T-OWN-2 retires a host stamped by another evaluation", () => {
+    const leftover = addForeignHost("foreign-epoch-stamp");
+    const manager = createManager();
+    act(() => manager.show());
+
+    const host = document.getElementById("fullscreen-panel");
+    expect(leftover.isConnected).toBe(false);
+    expect(leftover.getAttribute(SHADOW_HOST_ATTRIBUTE)).toBe("disposed");
+    expect(host).not.toBe(leftover);
+    expect(host.getAttribute("data-kiss-ui")).not.toBe("foreign-epoch-stamp");
+    expect(document.querySelectorAll("#fullscreen-panel")).toHaveLength(1);
+    expect(manager.isVisible).toBe(true);
+  });
+
+  test("T-OWN-3 ignores hide and destroy from the displaced evaluation", () => {
+    const first = createManager();
+    act(() => first.show());
+    const firstHost = document.getElementById("fullscreen-panel");
+
+    jest.resetModules();
+    const NextShadowDomManager = require("./shadowDomManager").default;
+    const nextAct = require("react").act;
+    const second = createManager(
+      NextShadowDomManager,
+      { reactComponent: StaticPanel },
+      nextAct
+    );
+    nextAct(() => second.show());
+    const secondHost = document.getElementById("fullscreen-panel");
+    const secondStamp = secondHost.getAttribute("data-kiss-ui");
+
+    expect(firstHost.isConnected).toBe(false);
+    expect(secondHost.isConnected).toBe(true);
+    expect(second.isVisible).toBe(true);
+
+    act(() => first.hide());
+    expect(secondHost.style.getPropertyValue("display")).toBe("block");
+    expect(second.isVisible).toBe(true);
+    expect(secondHost.getAttribute("data-kiss-ui")).toBe(secondStamp);
+
+    act(() => first.destroy());
+    expect(secondHost.isConnected).toBe(true);
+    expect(second.isVisible).toBe(true);
+    expect(document.querySelectorAll("#fullscreen-panel")).toHaveLength(1);
+    expect(firstHost.isConnected).toBe(false);
+  });
+
+  test("T-OWN-4 takes over a host from a fresh module evaluation", () => {
+    const first = createManager();
+    act(() => first.show());
+    const firstHost = document.getElementById("fullscreen-panel");
+    const firstStamp = firstHost.getAttribute("data-kiss-ui");
+
+    jest.resetModules();
+    const NextShadowDomManager = require("./shadowDomManager").default;
+    const nextAct = require("react").act;
+    const second = createManager(
+      NextShadowDomManager,
+      { reactComponent: StaticPanel },
+      nextAct
+    );
+    nextAct(() => second.show());
+    const secondHost = document.getElementById("fullscreen-panel");
+    const secondStamp = secondHost.getAttribute("data-kiss-ui");
+
+    expect(secondStamp).not.toBe(firstStamp);
+    expect(firstHost.isConnected).toBe(false);
+    expect(firstHost.getAttribute(SHADOW_HOST_ATTRIBUTE)).toBe("disposed");
+    expect(secondHost).not.toBe(firstHost);
+    expect(document.querySelectorAll("#fullscreen-panel")).toHaveLength(1);
+    expect(second.isVisible).toBe(true);
+    expect(document.getElementById("fullscreen-panel")).toBe(secondHost);
+  });
+
+  test("T-OWN-5 cooperatively reuses a host stamped by the same evaluation", () => {
+    const first = createManager();
+    act(() => first.show());
+    const host = document.getElementById("fullscreen-panel");
+    const stamp = host.getAttribute("data-kiss-ui");
+    expect(stamp).not.toBe("");
+
+    const second = createManager();
+    act(() => second.show());
+
+    expect(document.getElementById("fullscreen-panel")).toBe(host);
+    expect(second.isVisible).toBe(true);
+    expect(document.querySelectorAll("#fullscreen-panel")).toHaveLength(1);
+    expect(host.getAttribute("data-kiss-ui")).toBe(stamp);
+    expect(host.isConnected).toBe(true);
+  });
+
+  test("T-OWN-6 lets a displaced evaluation retake the host by retiring the newer one", () => {
+    const first = createManager();
+    act(() => first.show());
+    const firstHost = document.getElementById("fullscreen-panel");
+    const firstStamp = firstHost.getAttribute("data-kiss-ui");
+
+    jest.resetModules();
+    const NextShadowDomManager = require("./shadowDomManager").default;
+    const nextAct = require("react").act;
+    const second = createManager(
+      NextShadowDomManager,
+      { reactComponent: StaticPanel },
+      nextAct
+    );
+    nextAct(() => second.show());
+    const secondHost = document.getElementById("fullscreen-panel");
+    const secondStamp = secondHost.getAttribute("data-kiss-ui");
+    expect(secondStamp).not.toBe(firstStamp);
+    expect(firstHost.getAttribute(SHADOW_HOST_ATTRIBUTE)).toBe("disposed");
+
+    act(() => first.show());
+    const retakenHost = document.getElementById("fullscreen-panel");
+
+    expect(document.querySelectorAll("#fullscreen-panel")).toHaveLength(1);
+    expect(retakenHost).not.toBe(secondHost);
+    expect(retakenHost.getAttribute("data-kiss-ui")).toBe(firstStamp);
+    expect(secondHost.isConnected).toBe(false);
+    expect(secondHost.getAttribute(SHADOW_HOST_ATTRIBUTE)).toBe("disposed");
+    expect(first.isVisible).toBe(true);
+    expect(second.isVisible).toBe(false);
   });
 });
