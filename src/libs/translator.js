@@ -3208,9 +3208,7 @@ export class Translator {
   #isCurrentDeliveryTarget(node) {
     return (
       this.#isHoldTargetAllowed(node) &&
-      !getPreservedInlineAncestor(node, (target) =>
-        this.#isKeptInline(target)
-      )
+      !getPreservedInlineAncestor(node, (target) => this.#isKeptInline(target))
     );
   }
 

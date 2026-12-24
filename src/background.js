@@ -638,9 +638,7 @@ async function registerMsgDisplayScript() {
     )
     .catch((error) => {
       msgDisplayScriptRegistration = null;
-      logger
-        .child("background")
-        .warn("register message display script", error);
+      logger.child("background").warn("register message display script", error);
     });
   return msgDisplayScriptRegistration;
 }

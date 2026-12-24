@@ -176,9 +176,7 @@ describe("FabManager temporary shortcut", () => {
         fabConfig: { isHide: false },
       });
 
-      expect(
-        document.querySelectorAll(`#${APP_CONSTS.fabID}`)
-      ).toHaveLength(1);
+      expect(document.querySelectorAll(`#${APP_CONSTS.fabID}`)).toHaveLength(1);
       expect(manager.isVisible).toBe(true);
     });
 

@@ -224,6 +224,23 @@ describe("ShadowDomManager fullscreen lifecycle", () => {
     enterFullscreen(document.body);
     expect(host.parentElement).toBe(document.documentElement);
   });
+
+  test("does not resurrect a host after the reusing manager destroys it", () => {
+    const owner = createManager();
+    const host = document.getElementById("fullscreen-panel");
+
+    const reuser = createManager();
+    expect(document.getElementById("fullscreen-panel")).toBe(host);
+
+    act(() => reuser.destroy());
+    expect(host.isConnected).toBe(false);
+    expect(host.getAttribute(SHADOW_HOST_ATTRIBUTE)).toBe("disposed");
+
+    enterFullscreen(document.body);
+    expect(document.getElementById("fullscreen-panel")).toBeNull();
+    expect(host.parentElement).toBeNull();
+    expect(owner.isVisible).toBe(false);
+  });
 });
 
 describe("ShadowDomManager duplicate mount guard", () => {
@@ -292,7 +309,9 @@ describe("ShadowDomManager duplicate mount guard", () => {
     expect(document.querySelectorAll("#fullscreen-panel")).toHaveLength(1);
     expect(shell.shadowRoot).toBeNull();
     expect(manager.isVisible).toBe(true);
-    expect(document.querySelectorAll("#fullscreen-panel")[0].shadowRoot).not.toBeNull();
+    expect(
+      document.querySelectorAll("#fullscreen-panel")[0].shadowRoot
+    ).not.toBeNull();
     expect(shell.isConnected).toBe(false);
     expect(shell.getAttribute(SHADOW_HOST_ATTRIBUTE)).toBe("disposed");
   });
@@ -327,9 +346,7 @@ describe("ShadowDomManager host ownership", () => {
   });
 
   afterEach(() => {
-    managers.forEach(({ manager, runAct }) =>
-      runAct(() => manager.destroy())
-    );
+    managers.forEach(({ manager, runAct }) => runAct(() => manager.destroy()));
     pageElements.forEach((element) => element.remove());
   });
 

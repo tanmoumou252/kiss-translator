@@ -70,7 +70,10 @@ describe("Thunderbird message display script registration", () => {
 
   test("clears the cache and logs a warning when registration fails", async () => {
     const error = new Error("register failed");
-    const register = jest.fn().mockRejectedValueOnce(error).mockResolvedValueOnce();
+    const register = jest
+      .fn()
+      .mockRejectedValueOnce(error)
+      .mockResolvedValueOnce();
     const harness = createHarness(register);
 
     await expect(harness.register()).resolves.toBeUndefined();

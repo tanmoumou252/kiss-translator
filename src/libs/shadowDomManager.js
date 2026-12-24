@@ -106,6 +106,11 @@ export default class ShadowDomManager {
       this.#reactRoot.unmount();
     }
 
+    // 宿主可能由同一求值周期的另一实例挂载（协作复用分支仅接管引用）。
+    // 移除前先 dispose：派发 dispose 事件触发所有者的 cleanup，移除其
+    // 文档级监听，避免后续 fullscreenchange 把已移除的宿主重新挂回。
+    // dispose 幂等，对所有者自身的卸载路径无副作用。
+    disposeShadowHost(this.#hostElement);
     this.#hostElement.remove();
 
     this.#hostElement = null;
