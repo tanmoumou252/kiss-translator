@@ -13111,6 +13111,453 @@ describe("Translator rule styles", () => {
       }
     }, 60000);
 
+    test("a translated node edited beyond the overflow cap invalidates its stale translation", async () => {
+      echoTranslate();
+      document.body.innerHTML =
+        '<main id="root"><p id="edited">Original text.</p></main>';
+      const wrapperSelector = `.${Translator.KISS_CLASS.warpper}`;
+      try {
+        createTranslator({ transAllnow: true }, { transAllnow: true });
+        await flushMutations();
+        const root = document.querySelector("#root");
+        const edited = document.getElementById("edited");
+        const oldWrapper = edited.querySelector(wrapperSelector);
+        expect(oldWrapper).not.toBeNull();
+        expect(oldWrapper.textContent).toContain("zh:Original text.");
+
+        apiTranslate.mockClear();
+        // One synchronous delivery: 200 childList records exhaust the window
+        // (64) and overflow queue (64); the edit to the already-translated
+        // paragraph lands beyond both caps as a characterData record.
+        for (let i = 0; i < 200; i++) {
+          const div = document.createElement("div");
+          div.textContent = `Filler paragraph ${i}.`;
+          root.appendChild(div);
+        }
+        edited.firstChild.nodeValue = "Edited original text.";
+        await flushMutations();
+        await flushAsync();
+
+        // Root-level recovery must invalidate the stale translation and
+        // re-translate the edited source, not adopt the old wrapper.
+        expect(oldWrapper.isConnected).toBe(false);
+        expect(
+          apiTranslate.mock.calls.some(([args]) =>
+            String(args.text).includes("Edited original text.")
+          )
+        ).toBe(true);
+      } finally {
+        apiTranslate.mockClear();
+      }
+    }, 60000);
+
+    test("a stale selector continuation snapshot outside rule roots is not delivered", async () => {
+      echoTranslate();
+      document.body.innerHTML =
+        '<main id="root"><p id="early">Early text.</p><p id="late">Late text.</p></main>';
+      const early = document.getElementById("early");
+      const late = document.getElementById("late");
+      const translationTargets = require("./translationTargets");
+      const realVisit = translationTargets.visitTranslationTargets;
+      let firstCall = true;
+      const spy = jest
+        .spyOn(translationTargets, "visitTranslationTargets")
+        .mockImplementation((rootArg, options, visit) => {
+          if (firstCall && !options.cursor) {
+            firstCall = false;
+            const checkpoint = {
+              node: rootArg,
+              phase: "selector",
+              childIndex: 0,
+              children: [early, late],
+              text: undefined,
+            };
+            return { pending: [checkpoint], pushedBack: checkpoint };
+          }
+          return realVisit(rootArg, options, visit);
+        });
+      try {
+        createTranslator(
+          { autoScan: "false", selector: "p" },
+          { transAllnow: true }
+        );
+        // The initial synchronous scan stores the checkpoint and schedules a
+        // 100ms continuation; move "late" out before that timer fires.
+        await Promise.resolve();
+        document.body.appendChild(late);
+        apiTranslate.mockClear();
+        await flushMutations();
+
+        expect(
+          apiTranslate.mock.calls.some(([args]) =>
+            String(args.text).includes("Early text.")
+          )
+        ).toBe(true);
+        expect(
+          apiTranslate.mock.calls.some(([args]) =>
+            String(args.text).includes("Late text.")
+          )
+        ).toBe(false);
+      } finally {
+        spy.mockRestore();
+        apiTranslate.mockClear();
+      }
+    }, 30000);
+
+    test("body root recovery invalidates stale translations after overflow drops", async () => {
+      echoTranslate();
+      document.body.innerHTML =
+        '<main id="root"><p id="edited">Original text.</p></main>';
+      const wrapperSelector = `.${Translator.KISS_CLASS.warpper}`;
+      try {
+        createTranslator(
+          { transAllnow: true, rootsSelector: "body" },
+          { transAllnow: true }
+        );
+        await flushMutations();
+        const edited = document.getElementById("edited");
+        const oldWrapper = edited.querySelector(wrapperSelector);
+        expect(oldWrapper).not.toBeNull();
+        expect(oldWrapper.textContent).toContain("zh:Original text.");
+
+        apiTranslate.mockClear();
+        // One synchronous delivery: 200 childList records exhaust the window
+        // (64) and the deferred payload (64); the invalidate-and-discover
+        // responsibility is promoted to root-level recovery over body.
+        for (let i = 0; i < 200; i++) {
+          const div = document.createElement("div");
+          div.textContent = `Filler paragraph ${i}.`;
+          document.body.appendChild(div);
+        }
+        edited.firstChild.nodeValue = "Edited original text.";
+        await flushMutations();
+        await flushAsync();
+
+        // Body-root recovery must not depend on walking up to a change
+        // container: the stale wrapper is removed and the edited source is
+        // retranslated even though the recovery root is document.body.
+        expect(oldWrapper.isConnected).toBe(false);
+        expect(
+          apiTranslate.mock.calls.some(([args]) =>
+            String(args.text).includes("Edited original text.")
+          )
+        ).toBe(true);
+      } finally {
+        apiTranslate.mockClear();
+      }
+    }, 60000);
+
+    test("root recovery retranslates an observed leaf outside viewNodes", async () => {
+      echoTranslate();
+      document.body.innerHTML =
+        '<main id="root"><p id="leaf">Leaf text.</p></main>';
+      const wrapperSelector = `.${Translator.KISS_CLASS.warpper}`;
+      // Recording-only observer: observe() registers but never delivers an
+      // intersecting entry, so a node stays outside viewNodes even after
+      // #reIO re-registration.
+      const observedTargets = [];
+      global.IntersectionObserver = class {
+        constructor(callback) {
+          this.callback = callback;
+        }
+
+        observe(target) {
+          observedTargets.push(target);
+        }
+
+        unobserve() {}
+
+        disconnect() {}
+      };
+      try {
+        // The immediate-translate switch is owned by the API entry: config
+        // defaults carry transAllnow: false, which shadows the setting, so
+        // the page API itself must carry the flag.
+        const allNowApi = {
+          ...createApiSetting(DEFAULT_API_SETTING.apiSlug),
+          transAllnow: true,
+        };
+        createTranslator(
+          { rootsSelector: "#root" },
+          { transApis: [allNowApi], transAllnow: true }
+        );
+        await flushMutations();
+        const leaf = document.getElementById("leaf");
+        const oldWrapper = leaf.querySelector(wrapperSelector);
+        // The immediate path translates without IO delivery,
+        // so the leaf never entered viewNodes.
+        expect(oldWrapper).not.toBeNull();
+        expect(oldWrapper.textContent).toContain("zh:Leaf text.");
+        expect(observedTargets).not.toContain(leaf);
+
+        apiTranslate.mockClear();
+        const root = document.querySelector("#root");
+        for (let i = 0; i < 200; i++) {
+          const div = document.createElement("div");
+          div.textContent = `Filler paragraph ${i}.`;
+          root.appendChild(div);
+        }
+        leaf.firstChild.nodeValue = "Edited leaf text.";
+        await flushMutations();
+        await flushAsync();
+
+        // Root recovery clears the leaf's processing token; the immediate
+        // branch must retranslate even though the leaf is outside viewNodes.
+        const newWrapper = leaf.querySelector(wrapperSelector);
+        expect(newWrapper).not.toBeNull();
+        expect(newWrapper.textContent).toContain("zh:Edited leaf text.");
+      } finally {
+        apiTranslate.mockClear();
+      }
+    }, 60000);
+
+    test("registers an adopted translation host with the intersection observer", async () => {
+      document.body.innerHTML = `
+        <main id="root">
+          <h3>
+            <a href="/discussion/1">How to fix playback buttons?</a>
+            <kiss-translator class="kiss-translator-wrapper notranslate">
+              <font lang="zh-CN" class="kiss-translator-inner">Existing translation</font>
+            </kiss-translator>
+          </h3>
+        </main>
+      `;
+      const observedTargets = [];
+      global.IntersectionObserver = class {
+        constructor(callback) {
+          this.callback = callback;
+        }
+
+        observe(target) {
+          observedTargets.push(target);
+        }
+
+        unobserve() {}
+
+        disconnect() {}
+      };
+      try {
+        createTranslator(
+          { autoScan: "false", selector: "h3" },
+          { minLength: 0 }
+        );
+        await flushAsync();
+
+        const host = document.querySelector("h3");
+        // The adopted host must be registered with the intersection
+        // observer; viewNodes stays owned by the observer callback.
+        expect(observedTargets).toContain(host);
+        expect(apiTranslate).not.toHaveBeenCalled();
+      } finally {
+        apiTranslate.mockClear();
+      }
+    });
+
+    test("root recovery re-detects a same-language skipped node after its source changes", async () => {
+      echoTranslate();
+      document.body.innerHTML =
+        '<main id="root"><p id="cn">Chinese content.</p></main>';
+      const wrapperSelector = `.${Translator.KISS_CLASS.warpper}`;
+      // Same-language detection keeps the processing token without a
+      // wrapper (the skip path retains the token on purpose).
+      tryDetectLang.mockImplementation((text) =>
+        text === "Chinese content."
+          ? Promise.resolve("zh-CN")
+          : Promise.resolve("en")
+      );
+      try {
+        createTranslator(
+          { transAllnow: true, fromLang: "auto" },
+          { transAllnow: true }
+        );
+        await flushMutations();
+        const cn = document.getElementById("cn");
+        expect(
+          tryDetectLang.mock.calls.some(([text]) => text === "Chinese content.")
+        ).toBe(true);
+        // The skip kept the token; no wrapper exists.
+        expect(cn.querySelector(wrapperSelector)).toBeNull();
+
+        apiTranslate.mockClear();
+        // One synchronous delivery: 200 childList records exhaust the window
+        // (64) and the deferred payload (64); the edit lands beyond both caps
+        // and promotes the responsibility to root-level recovery.
+        const root = document.querySelector("#root");
+        for (let i = 0; i < 200; i++) {
+          const div = document.createElement("div");
+          div.textContent = `Filler paragraph ${i}.`;
+          root.appendChild(div);
+        }
+        cn.firstChild.nodeValue = "New mixed content.";
+        await flushMutations();
+        await flushAsync();
+
+        // Root recovery must invalidate the wrapper-less token so the node
+        // is re-detected and translated from its new content.
+        const cnWrapper = cn.querySelector(wrapperSelector);
+        expect(cnWrapper).not.toBeNull();
+        expect(cnWrapper.textContent).toContain("zh:New mixed content.");
+      } finally {
+        tryDetectLang.mockResolvedValue("en");
+        apiTranslate.mockClear();
+      }
+    }, 60000);
+
+    test("delivery gate blocks targets whose ancestor gained an ignored class between scan segments", async () => {
+      document.body.innerHTML = '<main id="root"></main>';
+      const root = document.querySelector("#root");
+      // 4500 unique layout reads exceed MAX_LAYOUT_READS_PER_SCAN (4096):
+      // the first scan pauses and the tail is handed to idle segments.
+      for (let i = 0; i < 4500; i++) {
+        const p = document.createElement("p");
+        p.textContent = `Block paragraph ${i}.`;
+        root.appendChild(p);
+      }
+      const last = root.lastElementChild;
+      const wrapperSelector = `.${Translator.KISS_CLASS.warpper}`;
+      try {
+        createTranslator();
+        // Attributes are not observed: the ancestor class change lands while
+        // the scan tail is still pending in an idle segment.
+        root.classList.add("notranslate");
+        await flushMutations();
+
+        // The resumed segment must recheck ancestor ignore eligibility at
+        // delivery; the per-node traversal check only matches the node itself.
+        expect(last.querySelector(wrapperSelector)).toBeNull();
+      } finally {
+        apiTranslate.mockClear();
+      }
+    }, 120000);
+
+    test("hold cache is invalidated when a scan segment delivers new units", async () => {
+      document.body.innerHTML = '<main id="root"><div id="area"></div></main>';
+      const area = document.getElementById("area");
+      for (let i = 0; i < 4500; i++) {
+        const p = document.createElement("p");
+        p.textContent = `Area paragraph ${i}.`;
+        area.appendChild(p);
+      }
+      const first = area.firstElementChild;
+      const last = area.lastElementChild;
+      const wrapperSelector = `.${Translator.KISS_CLASS.warpper}`;
+      // No hoverNode: the hold falls back to the mousedown target, so the
+      // 100ms hover advance cannot run the pending scan-continuation chain.
+      const hold = async (node) => {
+        node.dispatchEvent(
+          new MouseEvent("mousedown", {
+            bubbles: true,
+            button: 0,
+            clientX: 20,
+            clientY: 20,
+          })
+        );
+        jest.advanceTimersByTime(50);
+        await flushAsync();
+        document.dispatchEvent(
+          new MouseEvent("mouseup", { bubbles: true, button: 0 })
+        );
+        await flushAsync();
+      };
+      try {
+        createTranslator(
+          { transOpen: "false" },
+          {
+            preInit: true,
+            mouseHoverSetting: {
+              useMouseHover: true,
+              mouseHoverKey: [],
+              mouseHoverKey2: [],
+              mouseHoverKeyHold: true,
+              mouseHoverHoldDelay: 50,
+            },
+          }
+        );
+
+        // The first hold fires at t=50ms, before the first idle continuation
+        // segment (t=100ms): it caches the units observed by the truncated
+        // synchronous scan only.
+        await hold(first);
+        // Idle segments then deliver the remaining units of the same area.
+        await flushMutations();
+
+        // Second hold must recollect: the cached list is stale once new
+        // units were delivered, so the tail gets translated too.
+        await hold(first);
+        expect(last.querySelector(wrapperSelector)).not.toBeNull();
+      } finally {
+        apiTranslate.mockClear();
+      }
+    }, 120000);
+
+    test("hold grouping rechecks block layout after a style-only change", async () => {
+      echoTranslate();
+      document.body.innerHTML = `
+        <main id="root">
+          <div id="area">
+            <p id="host">Alpha <span id="inlineSpan" style="display:inline">Beta</span> Gamma</p>
+          </div>
+        </main>
+      `;
+      const host = document.getElementById("host");
+      const inlineSpan = document.getElementById("inlineSpan");
+      const wrapperSelector = `.${Translator.KISS_CLASS.warpper}`;
+      const hold = async (node) => {
+        await hoverNode(node, 20, 20);
+        node.dispatchEvent(
+          new MouseEvent("mousedown", {
+            bubbles: true,
+            button: 0,
+            clientX: 20,
+            clientY: 20,
+          })
+        );
+        jest.advanceTimersByTime(200);
+        await flushAsync();
+        document.dispatchEvent(
+          new MouseEvent("mouseup", { bubbles: true, button: 0 })
+        );
+        await flushAsync();
+      };
+      try {
+        createTranslator(
+          { transOpen: "false" },
+          {
+            preInit: true,
+            mouseHoverSetting: {
+              useMouseHover: true,
+              mouseHoverKey: [],
+              mouseHoverKey2: [],
+              mouseHoverKeyHold: true,
+              mouseHoverHoldDelay: 200,
+            },
+          }
+        );
+
+        // First hold populates the standalone block cache while the span
+        // is inline.
+        await hold(host);
+        const firstWrapper = host.querySelector(wrapperSelector);
+        expect(firstWrapper).not.toBeNull();
+        expect(firstWrapper.textContent).toContain("Beta");
+
+        // Style-only change: no childList/characterData mutation, so no
+        // observer delivery and no rescan-batch cache rebuild.
+        inlineSpan.style.display = "block";
+
+        // Second hold restores, third hold regroups from the live layout.
+        await hold(host);
+        await hold(host);
+        const regroupedWrapper = host.querySelector(wrapperSelector);
+        expect(regroupedWrapper).not.toBeNull();
+        // The span is now a block boundary: its text must leave the host
+        // group instead of being translated twice.
+        expect(regroupedWrapper.textContent).not.toContain("Beta");
+      } finally {
+        apiTranslate.mockClear();
+      }
+    }, 60000);
+
     test("enable() after an open circuit rescans and recovers mutations missed during the outage", async () => {
       echoTranslate();
       document.body.innerHTML =
@@ -13675,31 +14122,69 @@ describe("Translator rule styles", () => {
     expect(count("this.#runScan(")).toBe(5);
   });
 
-  test("enable()'s pending-work check enumerates every reset-cleared scan state", () => {
+  test("discarded rescan work is owned by a single deferred payload and delivery gate", () => {
     const source = fs.readFileSync(
       path.join(__dirname, "translator.js"),
       "utf8"
     );
     const count = (needle) => source.split(needle).length - 1;
-    // 判据单一枚举点：helper 定义恰一处、enable 接线恰一处、
-    // 游标直查仅存于 helper 内。
-    expect(count("#hasPendingScanWork() {")).toBe(1);
-    expect(count("this.#hasPendingScanWork()")).toBe(1);
-    expect(count("this.#scanCursors.size > 0")).toBe(1);
-    const helper = source.match(/#hasPendingScanWork\(\) \{[\s\S]*?\n  \}/);
-    expect(helper).not.toBeNull();
-    for (const needle of [
-      "this.#scanCursors.size",
-      "this.#rescanCircuitOpen",
-      "this.#overflowScanPending",
-      "this.#overflowRescanQueue.size",
-      "this.#overflowRootScanNeeded",
-    ]) {
-      expect(helper[0]).toContain(needle);
+    // 单一丢弃负载：登记入口与集合写入各恰一处，三类丢弃均经 #deferRescan。
+    expect(count("#deferRescan(")).toBe(3); // 定义 + MO overflowed + 窗口耗尽
+    expect(count("this.#deferredRescans.set(")).toBe(1);
+    expect(count("this.#deferredRootRecovery = true")).toBe(1);
+    // 负载满的 else 分支无条件提升失效+发现责任（不因 preserve 标志丢失发现）。
+    const defer = source.match(/#deferRescan\(target, preserveTranslations, preserveDescendants\) \{[\s\S]*?\n  \}/);
+    expect(defer).not.toBeNull();
+    expect(defer[0]).toMatch(/\} else \{\s*\/\/[\s\S]*?this\.#deferredRootRecovery = true;/);
+    // 失效责任与发现绑定：根兜底直接清理 root 旧译文并失效处理态，先失效再发现，
+    // 不依赖向上查找变更容器。
+    const drain = source.match(/#scheduleOverflowRescan\(\) \{[\s\S]*?\n  \}/);
+    expect(drain).not.toBeNull();
+    expect(drain[0]).not.toContain("#invalidateChangedContainer(root");
+    expect(drain[0]).toContain("this.#holdUnitsCache = new WeakMap()");
+    expect(drain[0]).toContain("this.#cleanupAllTranslations(root)");
+    expect(drain[0]).toContain("this.#processedNodes.delete(root)");
+    expect(drain[0]).toContain("this.#scanNode(root)");
+    expect(drain[0].indexOf("this.#cleanupAllTranslations(root)")).toBeLessThan(
+      drain[0].indexOf("this.#scanNode(root)")
+    );
+    // 即时翻译判据以处理态为准，避免根级失效后被只增不减的观察标记挡住。
+    expect(source).toContain(
+      "!this.#processedNodes.has(node) && this.#enabled && this.#transAllnow"
+    );
+    // adopt 宿主不预写观察/可见标记：#io.observe 注册回归 #startObserveNode
+    // 单一入口，#viewNodes 仅由 IntersectionObserver 回调维护。
+    const adopt = source.match(
+      /#tryAdoptExistingTranslationHost\(hostNode\) \{[\s\S]*?\n  \}/
+    );
+    expect(adopt).not.toBeNull();
+    expect(adopt[0]).not.toContain("#observedNodes.add(hostNode)");
+    expect(adopt[0]).not.toContain("#viewNodes.add(hostNode)");
+    expect(adopt[0]).toContain("this.#processedNodes.set(hostNode");
+    // 交付资格单一闸门：两个扫描驱动（初扫/续扫）的 visit 回调均经 #scanDelivery，
+    // 驱动体内零直连 #startObserveNode（纯文本预处理 chunk 观察不在扫描交付面）。
+    expect(count("(node) => this.#scanDelivery(node)")).toBe(2);
+    for (const method of ["#scanNode(rootNode)", "#scheduleScanContinuation()"]) {
+      const body = source.match(
+        new RegExp(`${method.replace(/[()]/g, "\\$&")} \\{[\\s\\S]*?\\n  \\}`)
+      );
+      expect(body).not.toBeNull();
+      expect(body[0]).not.toContain("this.#startObserveNode(node)");
+      expect(body[0]).toContain("this.#scanDelivery(node)");
     }
-    // 复位路径必须同步清除丢弃追踪标志。
-    const reset = source.match(/#resetRescanBudgets\(\) \{[\s\S]*?\n  \}/);
-    expect(reset).not.toBeNull();
-    expect(reset[0]).toContain("this.#overflowRootScanNeeded = false;");
+    const gate = source.match(/#scanDelivery\(node\) \{[\s\S]*?\n  \}/);
+    expect(gate).not.toBeNull();
+    expect(gate[0]).toContain("this.#isCurrentDeliveryTarget(node)");
+    expect(gate[0]).toContain("this.#startObserveNode(node)");
+    // 全源 #startObserveNode 调用点恰 2 处：交付闸门体内 + 纯文本预处理 chunk，
+    // 封堵第三扫描驱动直连观察的旁路。
+    expect(count("this.#startObserveNode(")).toBe(2);
+    // 待办判据与复位同步覆盖单一负载。
+    const pending = source.match(/#hasPendingScanWork\(\) \{[\s\S]*?\n  \}/)[0];
+    expect(pending).toContain("this.#deferredRescans.size");
+    expect(pending).toContain("this.#deferredRootRecovery");
+    const reset = source.match(/#resetRescanBudgets\(\) \{[\s\S]*?\n  \}/)[0];
+    expect(reset).toContain("this.#deferredRescans = new Map()");
+    expect(reset).toContain("this.#deferredRootRecovery = false");
   });
 });

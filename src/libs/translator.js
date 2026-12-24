@@ -337,14 +337,13 @@ export class Translator {
   #ignoreSelectorCheck = { selector: undefined, valid: true }; // 当前规则 ignoreSelector 用户段有效性缓存（按选择器原文键，串变即自失效）
   #rootsSelectorCheck = { selector: undefined, valid: true }; // rootsSelector 用户段语法缓存（按串键，畸形回退 body）
   #selectorCheck = { selector: undefined, valid: true }; // 手动目标 selector 语法缓存（按串键，畸形视为空）
-  #standaloneLayouts = new WeakMap(); // #isBlockNode 独立入口按次布局快照
-  #standaloneBlockCache = new WeakMap(); // #isBlockNode 独立入口按次块判定缓存
+
   #lastRescanErrorKey = ""; // 同源诊断去重键
   #rescanCircuitOpen = false; // 自动重扫连续异常熔断状态
   #rescanWindowBudget = { remaining: MAX_RESCANS_PER_WINDOW }; // 每窗口重扫次数预算
-  #overflowRescanQueue = new Map(); // 窗口超限丢弃目标的溢出集合（有界）
+  #deferredRescans = new Map(); // 丢弃重扫工作的单一负载（有界，携带失效与发现标志）
   #overflowScanPending = false; // 溢出兜底扫挂起标记（合并重复触发）
-  #overflowRootScanNeeded = false; // 存在未入队的丢弃目标，需根兜底扫覆盖
+  #deferredRootRecovery = false; // 单一负载超限，需根级失效旧译文并重新发现
   #scanCursors = new Map(); // 扫描断点续扫：root -> { pending, pushedBack }
   #scanContinuationPending = false; // 续扫空闲回调挂起标记（合并重复触发）
   #rescanConsecutiveErrors = 0; // 连续自动重扫异常计数
@@ -867,10 +866,13 @@ export class Translator {
 
   #isBlockNode(node) {
     if (this.#matchesBlockSelector(node)) return true;
+    // 布局快照与块判定缓存按单次调用建立：跨操作复用会让纯样式变更
+    // （无 DOM 突变、不触发重扫批重建）后的判定读到陈旧布局。
+    const layouts = new WeakMap();
+    const blockCache = new WeakMap();
     const readLayout = (target) => {
-      if (!this.#standaloneLayouts.has(target))
-        this.#standaloneLayouts.set(target, getNodeLayout(target));
-      return this.#standaloneLayouts.get(target);
+      if (!layouts.has(target)) layouts.set(target, getNodeLayout(target));
+      return layouts.get(target);
     };
     return hasBlockLayout(
       node,
@@ -883,7 +885,7 @@ export class Translator {
           this.#getIgnoreSelector(this.#rule)
         ) !== "translate",
       readLayout,
-      this.#standaloneBlockCache
+      blockCache
     );
   }
 
@@ -1647,8 +1649,7 @@ export class Translator {
         }
       }
       if (overflowed) {
-        this.#overflowRootScanNeeded = true;
-        this.#scheduleOverflowRescan();
+        this.#deferRescan(null, false, false);
       }
     });
   }
@@ -2905,11 +2906,7 @@ export class Translator {
     // 丢弃目标记入溢出集合，由空闲兜底扫经队列机制有界重驱动。
     if (this.#rescanWindowBudget.remaining <= 0) {
       this.#recordRescanDiagnostic("rescan-window-limit");
-      this.#recordOverflowRescan(
-        target,
-        preserveTranslations,
-        preserveDescendants
-      );
+      this.#deferRescan(target, preserveTranslations, preserveDescendants);
       return;
     }
     this.#rescanWindowBudget.remaining -= 1;
@@ -2938,10 +2935,6 @@ export class Translator {
           this.#isQueueProcessing = false;
           return;
         }
-        // 每批重置独立布局/块判定缓存：#isBlockNode 的容器解析不得跨扫描
-        // 沿用陈旧样式快照（样式或子树在批间变化时会误判块边界）。
-        this.#standaloneLayouts = new WeakMap();
-        this.#standaloneBlockCache = new WeakMap();
         try {
           this.#runScan(() => {
             const containers = new Set();
@@ -2970,33 +2963,34 @@ export class Translator {
     }
   }
 
-  // 溢出集合：窗口超限丢弃的目标，有界（至多 MAX_RESCANS_PER_WINDOW 条），
-  // 合并规则与主队列一致（不降级 preserveTranslations/preserveDescendants）。
-  #recordOverflowRescan(target, preserveTranslations, preserveDescendants) {
-    if (this.#overflowRescanQueue.size >= MAX_RESCANS_PER_WINDOW) {
-      // 集合已满：记录根兜底扫需求以覆盖未入队的丢弃目标，不扩大有界集合。
-      this.#overflowRootScanNeeded = true;
-      return;
-    }
-    const queued = this.#overflowRescanQueue.get(target);
-    if (
-      !queued ||
-      (!preserveTranslations &&
-        (queued.preserveTranslations || !preserveDescendants))
-    ) {
-      this.#overflowRescanQueue.set(target, {
-        preserveTranslations,
-        preserveDescendants,
-      });
+  // 丢弃重扫工作的单一登记入口：窗口耗尽、溢出集合满、MO 回调预算耗尽
+  // 三类丢弃全部经此进入同一有界负载，负载同时携带「失效」与「发现」责任。
+  // 目标非空且负载未满时按主队列合并规则登记；否则（负载已满或无法定位目标）
+  // 将失效与发现责任一并提升到根级聚合，交由根兜底统一处理。
+  #deferRescan(target, preserveTranslations, preserveDescendants) {
+    if (target && this.#deferredRescans.size < MAX_RESCANS_PER_WINDOW) {
+      const queued = this.#deferredRescans.get(target);
+      if (
+        !queued ||
+        (!preserveTranslations &&
+          (queued.preserveTranslations || !preserveDescendants))
+      ) {
+        this.#deferredRescans.set(target, {
+          preserveTranslations,
+          preserveDescendants,
+        });
+      }
+    } else {
+      // 负载已满或无法定位目标：无论是编辑类（须失效）还是纯重排类
+      // （须重新发现），其责任均提升到根级，交由根兜底先失效再发现。
+      this.#deferredRootRecovery = true;
     }
     this.#scheduleOverflowRescan();
   }
 
-  // 溢出兜底扫：空闲回调把溢出集合经 #enqueueRescan 重驱动进主队列
-  // （暂停/批处理语义由既有队列机制自愈）；集合为空时对已监控根做有界
-  // 兜底扫，覆盖 MO 记录丢弃与未入队的丢弃目标。存在丢弃追踪标志时，
-  // 排空后重触发一次以进入空集分支。挂起标记合并同一周期的重复触发；
-  // 复位（stop/reset）后的过期回调作废。根扫描异常逐根容纳并计入熔断计数。
+  // 延迟负载兜底：空闲回调先把有界负载经 #enqueueRescan 重驱动进主队列；
+  // 负载排空后仍有根级失效/发现需求时重触发一次以进入空集分支，对已监控根
+  // 先失效旧译文再重新发现。挂起标记合并同一周期重复触发；复位后的过期回调作废。
   #scheduleOverflowRescan() {
     if (this.#overflowScanPending) return;
     this.#overflowScanPending = true;
@@ -3004,28 +2998,40 @@ export class Translator {
       if (!this.#overflowScanPending) return;
       this.#overflowScanPending = false;
       if (this.#rescanCircuitOpen) return;
-      const overflow = this.#overflowRescanQueue;
-      if (overflow.size > 0) {
-        this.#overflowRescanQueue = new Map();
-        overflow.forEach((flags, target) => {
+      const deferred = this.#deferredRescans;
+      if (deferred.size > 0) {
+        this.#deferredRescans = new Map();
+        deferred.forEach((flags, target) => {
           this.#enqueueRescan(
             target,
             flags.preserveTranslations,
             flags.preserveDescendants
           );
         });
-        // 排空后仍有未入队的丢弃目标时重触发：集合已空，下一 tick 落入
-        // 空集分支执行根兜底扫。
-        if (this.#overflowRootScanNeeded) this.#scheduleOverflowRescan();
+        if (this.#deferredRootRecovery) this.#scheduleOverflowRescan();
         return;
       }
       if (this.#editorPaused) return;
+      const needsRecovery = this.#deferredRootRecovery;
+      this.#deferredRootRecovery = false;
       const roots = Array.from(this.#rootNodes);
       roots.forEach((root) => {
-        this.#runScan(() => this.#scanNode(root));
+        this.#runScan(() => {
+          if (needsRecovery) {
+            // 根级恢复不依赖向上查找变更容器：body/Document 根在几何查找中
+            // 不可达，直接以根为失效容器清理旧译文并失效处理态，再重新发现。
+            this.#holdUnitsCache = new WeakMap();
+            this.#cleanupAllTranslations(root);
+            this.#processedNodes.delete(root);
+            // 无 wrapper 的后代（在途检测、同语言跳保）令牌一并失效：
+            // 否则旧令牌使其在恢复重扫中被当作已处理而永不重检测。
+            root.querySelectorAll("*").forEach((node) => {
+              this.#processedNodes.delete(node);
+            });
+          }
+          this.#scanNode(root);
+        });
       });
-      // 根兜底扫完成：清除丢弃追踪标志，新的丢弃会重新置位。
-      this.#overflowRootScanNeeded = false;
     }, 100);
   }
 
@@ -3124,7 +3130,9 @@ export class Translator {
       this.#highlightWordsDeeply(node);
     }
 
-    if (!this.#observedNodes.has(node) && this.#enabled && this.#transAllnow) {
+    // 即时翻译以处理态为准：观察标记只增不减，根级失效后若以其拦截，
+    // 已观察未处理节点将无法重译。
+    if (!this.#processedNodes.has(node) && this.#enabled && this.#transAllnow) {
       this.#observedNodes.add(node);
       this.#processNode(node);
       return;
@@ -3193,6 +3201,29 @@ export class Translator {
     };
   }
 
+  // 扫描交付的单一资格闸门：所有扫描路径（初扫/续扫/溢出重驱动/根兜底）
+  // 交付目标前均经此校验当前节点资格，拦截段间 DOM 或规则变化导致的过期快照项。
+  // 判定范围覆盖规则收紧与段间祖先属性变化两类过期快照；其他消费路径仍可能
+  // 出现同族陈旧快照，届时按面定点修复，不在此扩展判定范围。
+  #isCurrentDeliveryTarget(node) {
+    return (
+      this.#isHoldTargetAllowed(node) &&
+      !getPreservedInlineAncestor(node, (target) =>
+        this.#isKeptInline(target)
+      )
+    );
+  }
+
+  #scanDelivery(node) {
+    if (!this.#isCurrentDeliveryTarget(node)) return;
+    const wasObserved = this.#observedNodes.has(node);
+    this.#startObserveNode(node);
+    if (!wasObserved && this.#observedNodes.has(node)) {
+      // 续段交付出现新单元时，按住翻译的已收集单元列表不再完整。
+      this.#holdUnitsCache = new WeakMap();
+    }
+  }
+
   #scanNode(rootNode) {
     if (this.#editorPaused) return;
     // 同根新全量扫描取代该根上的旧断点，避免旧回调与新扫描交错。
@@ -3200,7 +3231,7 @@ export class Translator {
     const token = visitTranslationTargets(
       rootNode,
       this.#targetOptions(),
-      (node) => this.#startObserveNode(node)
+      (node) => this.#scanDelivery(node)
     );
     if (token?.pending?.length) {
       this.#scanCursors.set(rootNode, {
@@ -3246,7 +3277,7 @@ export class Translator {
           visitTranslationTargets(
             root,
             { ...this.#targetOptions(), cursor: state.pending },
-            (node) => this.#startObserveNode(node)
+            (node) => this.#scanDelivery(node)
           )
         );
         if (!token?.pending?.length) continue;
@@ -5602,8 +5633,6 @@ overflow-wrap: anywhere !important;`;
     });
 
     this.#processedNodes.set(hostNode, { ...this.#rule });
-    this.#observedNodes.add(hostNode);
-    this.#viewNodes.add(hostNode);
     return true;
   }
 
@@ -5945,21 +5974,19 @@ overflow-wrap: anywhere !important;`;
       this.#scanCursors.size > 0 ||
       this.#rescanCircuitOpen ||
       this.#overflowScanPending ||
-      this.#overflowRescanQueue.size > 0 ||
-      this.#overflowRootScanNeeded
+      this.#deferredRescans.size > 0 ||
+      this.#deferredRootRecovery
     );
   }
 
   #resetRescanBudgets() {
-    this.#standaloneLayouts = new WeakMap();
-    this.#standaloneBlockCache = new WeakMap();
     this.#rescanCircuitOpen = false;
     this.#rescanWindowBudget = { remaining: MAX_RESCANS_PER_WINDOW };
     this.#rescanConsecutiveErrors = 0;
     this.#lastRescanErrorKey = "";
-    this.#overflowRescanQueue = new Map();
+    this.#deferredRescans = new Map();
     this.#overflowScanPending = false;
-    this.#overflowRootScanNeeded = false;
+    this.#deferredRootRecovery = false;
     this.#scanCursors = new Map();
     this.#scanContinuationPending = false;
   }
