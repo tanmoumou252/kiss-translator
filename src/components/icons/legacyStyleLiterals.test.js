@@ -1,5 +1,5 @@
 // 纯度闸：对全部非测试 .js/.mjs 源码扫描旧档残留，防注释谎值/三端漏改/孤儿键
-// ——这是"MD3 档已彻底移除"的唯一机器闸。
+// ——这是"MD3 档已彻底移除"的机器闸。
 // jest 走 babel-preset-react-app 的 CJS 转换，`import.meta.dirname` 不可用，
 // 必须用 `__dirname`；本文件以 .test.js 命名由 jest 接管，不能用 node --test 直跑。
 import { readdirSync, readFileSync, statSync } from "fs";

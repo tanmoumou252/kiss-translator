@@ -179,7 +179,7 @@ export function detectTermConflicts(parsedTerms, options = {}) {
       );
       if (!hits) continue;
 
-      // \u0000 分隔与 terms.js:508 同类签名对齐：key 含 ":" 时不会与分隔符
+      // \u0000 分隔与冲突分析表的同类签名对齐：key 含 ":" 时不会与分隔符
       // 撞车（理论加固；generateTermTestText 的模板 hash 输入 pairKey 独立声明，
       // 保持 ":" 不动，避免既有例句模板选择整体平移）。
       const pairKey = `${short.key}\u0000${long.key}`;
@@ -206,7 +206,7 @@ export function detectTermConflicts(parsedTerms, options = {}) {
 /**
  * 检查一个术语的 key 是否能命中另一个 key 文本
  * 先检查纯子串，再检查正则匹配（双向检查，确保 regex 术语也能被检测）。
- * 白名单短路（统一计划 20260829 Task 4）：双方均为严格字面量时，正则命中与
+ * 白名单短路：双方均为严格字面量时，正则命中与
  * 子串检查语义等价（严格字面量正则只匹配其去转义文本；对方源码中元字符必带
  * 前置反斜杠，去转义文本不可能跨界出现），直接返回子串检查结果，零编译。
  * @param {object} term - 带有 key 字段的术语

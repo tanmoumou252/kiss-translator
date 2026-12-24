@@ -1,11 +1,10 @@
-// 移除审计 tripwire（行为契约 C6）：文件翻译/本地 AI/图片翻译/外部插件宿主/版本更新检测/字幕翻译板块。
+// 移除审计 tripwire：文件翻译/本地 AI/图片翻译/外部插件宿主/版本更新检测/字幕翻译板块。
 // 断言①删除文件全集路径不存在；②生产代码 grep 级无禁用符号残留（豁免：测试文件、
-// 文档、src/libs/storage.js 中 C1 迁移函数（migrateRemovedFeatureSettings /
+// 文档、src/libs/storage.js 中迁移函数（migrateRemovedFeatureSettings /
 // migrateSubtitleRemoval / purgeSubtitleCaches）内的删键/删缓存字符串字面量，
-// 及迁移函数体内 V6 已发布迁移的 subtitleSetting 成员标识符——见 C6-2b 断言）；
+// 及迁移函数体内已发布迁移的 subtitleSetting 成员标识符——见豁免探针断言）；
 // ③setting.js 不再导出 DEFAULT_IMAGE_TRANSLATE_SETTING / DEFAULT_FILE_TRANSLATE_SETTING
 // / DEFAULT_SUBTITLE_SETTING。
-// 写作时（删除前）必红，删除完成后转绿。
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
@@ -61,8 +60,8 @@ const REMOVED_FILES = [
   "src/scripts/pdf-viewer-css-loader.test.mjs",
   "src/scripts/verify-pdf-structure.mjs",
   // 图片翻译
-  // 执行期复核（计划 254/312 行授权）：apis/vision.js 的保留面消费方
-  // builtin-plugins/runtime.js:22,302（内置网络 AI parseImage 执行器）存活，
+  // apis/vision.js 的保留面消费方
+  // builtin-plugins/runtime.js（内置网络 AI parseImage 执行器）存活，
   // 按「消费方全部在删除面内才删」条件判定：不删除。
   "src/views/Options/ImageTranslate.js",
   "src/views/Options/ImageTranslate.test.js",
@@ -185,12 +184,12 @@ const REMOVED_FILES = [
   "src/apis/trans.subtitle.test.js",
 ];
 
-test("C6-1 removed directories no longer exist", () => {
+test("removed directories no longer exist", () => {
   const present = REMOVED_DIRS.filter((rel) => existsSync(join(ROOT, rel)));
   assert.deepEqual(present, [], `removed directories still present: ${present.join(", ")}`);
 });
 
-test("C6-1 removed files no longer exist", () => {
+test("removed files no longer exist", () => {
   const present = REMOVED_FILES.filter((rel) => existsSync(join(ROOT, rel)));
   assert.deepEqual(
     present,
@@ -258,22 +257,22 @@ function walk(dir, out = []) {
   return out;
 }
 
-// storage.js 豁免：C1 迁移函数（migrateRemovedFeatureSettings / migrateSubtitleRemoval /
-// purgeSubtitleCaches）内的删键/删缓存字符串字面量是移除迁移的必然引用（契约 C6 豁免清单）。
+// storage.js 豁免：迁移函数（migrateRemovedFeatureSettings / migrateSubtitleRemoval /
+// purgeSubtitleCaches）内的删键/删缓存字符串字面量是移除迁移的必然引用（豁免清单）。
 // 仅剔除这些许可字面量，函数体内的可执行代码保持对禁用符号扫描可见（防止豁免面吞掉真实残留，
-// 见 C6-2b 探针断言）。
+// 见豁免探针断言）。
 // 函数体锚点＝标记之后的箭头函数体开括号（跳过默认参数中的 {}）。
-// 另：V6 已发布迁移函数（计划契约要求一行不动）以成员标识符 next.subtitleSetting
+// 另：已发布的撤销功能面迁移函数以成员标识符 next.subtitleSetting
 // 形式引用被删键（属性访问而非字符串字面量）——因此迁移函数体内（字符串上下文之外）
 // 额外豁免整词标识符 subtitleSetting；可执行代码探针仍保持可见。
-// C6 豁免清单许可的删键字面量（与 storage.js 迁移函数体内的删键/删缓存引用对应）。
+// 豁免清单许可的删键字面量（与 storage.js 迁移函数体内的删键/删缓存引用对应）。
 // 仅这些字面量豁免；函数体内其余字符（含可执行代码）原样保留给禁用符号扫描。
 const MIGRATION_EXEMPT_LITERALS = new Set([
   "fileTranslateSetting",
   "imageTranslateSetting",
   "checkUpdate",
   "providerPlugins",
-  // 字幕板块 V7：migrateSubtitleRemoval 删键字面量。
+  // 字幕板块：migrateSubtitleRemoval 删键字面量。
   "subtitleSetting",
   "segPromptId",
   "subtitlePromptId",
@@ -281,7 +280,7 @@ const MIGRATION_EXEMPT_LITERALS = new Set([
   "subtitlePrompt",
   "subtitle prompt",
   "summary prompt",
-  // 字幕板块 V7：purgeSubtitleCaches 缓存键字面量（kiss-youtube-* 为禁用符号，
+  // 字幕板块：purgeSubtitleCaches 缓存键字面量（kiss-youtube-* 为禁用符号，
   // 删缓存迁移的必然引用）。
   "kiss-youtube-captions",
   "kiss-youtube-asr",
@@ -289,7 +288,7 @@ const MIGRATION_EXEMPT_LITERALS = new Set([
   "kiss-youtube-asr-translation-languages",
 ]);
 
-// 迁移函数体内额外豁免的整词成员标识符（V6 已发布迁移的属性访问所致，见上注）。
+// 迁移函数体内额外豁免的整词成员标识符（已发布迁移的属性访问所致，见上注）。
 const MIGRATION_EXEMPT_IDENTIFIERS = ["subtitleSetting"];
 const MIGRATION_MARKERS = [
   "migrateRemovedFeatureSettings",
@@ -394,7 +393,7 @@ const scanFiles = () => {
   return files;
 };
 
-test("C6-2 no forbidden symbols remain in production code", () => {
+test("no forbidden symbols remain in production code", () => {
   const violations = [];
   for (const rel of scanFiles()) {
     const raw = readFileSync(join(ROOT, rel), "utf8");
@@ -419,7 +418,7 @@ test("C6-2 no forbidden symbols remain in production code", () => {
   );
 });
 
-test("C6-2b migration exemption strips only permitted key literals", () => {
+test("migration exemption strips only permitted key literals", () => {
   const synthetic = [
     "export const migrateRemovedFeatureSettings = (setting = {}) => {",
     '  const keys = ["fileTranslateSetting", "providerPlugins"];',
@@ -437,7 +436,7 @@ test("C6-2b migration exemption strips only permitted key literals", () => {
   assert.ok(stripped.includes("local-ai://worker"));
 });
 
-test("C6-2b V7 migration exemption strips key literals without swallowing code", () => {
+test("subtitle-removal migration exemption strips key literals without swallowing code", () => {
   const synthetic = [
     "export const migrateSubtitleRemoval = (setting = {}) => {",
     '  if ("subtitleSetting" in setting) delete setting.subtitleSetting;',
@@ -447,7 +446,7 @@ test("C6-2b V7 migration exemption strips key literals without swallowing code",
     "};",
   ].join("\n");
   const stripped = stripMigrationLiterals("src/libs/storage.js", synthetic);
-  // 许可的删键字面量与 V6 式成员访问被豁免（扫描不可见）。
+  // 许可的删键字面量与已发布迁移式成员访问被豁免（扫描不可见）。
   assert.ok(!stripped.includes('"subtitleSetting"'));
   assert.ok(!stripped.includes("setting.subtitleSetting"));
   // 可执行代码与非许可字面量必须保持可见（豁免不得吞掉真实残留）。
@@ -455,7 +454,7 @@ test("C6-2b V7 migration exemption strips key literals without swallowing code",
   assert.ok(stripped.includes("local-ai://worker"));
 });
 
-test("C6-2b cache purge exemption strips cache key literals without swallowing code", () => {
+test("cache purge exemption strips cache key literals without swallowing code", () => {
   const synthetic = [
     "export const purgeSubtitleCaches = async () => {",
     '  indexedDB.deleteDatabase("kiss-youtube-captions");',
@@ -471,7 +470,7 @@ test("C6-2b cache purge exemption strips cache key literals without swallowing c
   assert.ok(stripped.includes("executeImagePipeline"));
 });
 
-test("C6-3 setting.js no longer exports removed default settings", () => {
+test("setting.js no longer exports removed default settings", () => {
   const content = readFileSync(join(ROOT, "src/config/setting.js"), "utf8");
   for (const symbol of [
     "DEFAULT_IMAGE_TRANSLATE_SETTING",
@@ -485,7 +484,7 @@ test("C6-3 setting.js no longer exports removed default settings", () => {
   }
 });
 
-// --- C6-4：已清理孤儿 i18n 键防回潮（期望值来源＝行为契约 C-1 死键清单） ---
+// --- 已清理孤儿 i18n 键防回潮 ---
 // 行首两空格缩进 + `: {` 形态锚定，防前缀同形存活键（如 capability_translate）误报。
 const REMOVED_ORPHAN_I18N_KEYS = [
   "ocr_service",
@@ -505,7 +504,7 @@ const REMOVED_ORPHAN_I18N_KEYS = [
   "switch_to_network_ai",
 ];
 
-test("C6-4 orphan i18n keys stay removed", () => {
+test("orphan i18n keys stay removed", () => {
   const i18n = readFileSync(join(ROOT, "src/config/i18n.js"), "utf8");
   const plugins = readFileSync(
     join(ROOT, "src/config/locales/providerPlugins.js"),
@@ -560,9 +559,9 @@ test("C6-4 orphan i18n keys stay removed", () => {
   );
 });
 
-// --- C6-5：formatBytes 死导出防回潮（期望值来源＝行为契约 C-2） ---
+// --- formatBytes 死导出防回潮 ---
 
-test("C6-5 formatBytes stays removed from utils.js", () => {
+test("formatBytes stays removed from utils.js", () => {
   const utils = readFileSync(join(ROOT, "src/libs/utils.js"), "utf8");
   assert.ok(
     !utils.includes("formatBytes"),
@@ -570,7 +569,7 @@ test("C6-5 formatBytes stays removed from utils.js", () => {
   );
 });
 
-// --- C6-6：营销面死宣称防回潮（期望值来源＝行为契约 C-3 死宣称清单） ---
+// --- 营销面死宣称防回潮 ---
 // 短语集经磁盘逐字核实；不含可能合法共现的泛词（Ollama、KISS-Worker、OCR 等能力通名）。
 // 历史档案（docs/archive/、CHANGELOG.md）不在扫描面内——档案中的死词是事实陈述。
 const MARKETING_SCAN_FILES = [
@@ -637,7 +636,7 @@ const MARKETING_FORBIDDEN = [
   "插件生态",
 ];
 
-test("C6-6 marketing surfaces carry no removed-subsystem claims", () => {
+test("marketing surfaces carry no removed-subsystem claims", () => {
   const violations = [];
   for (const rel of MARKETING_SCAN_FILES) {
     const content = readFileSync(join(ROOT, rel), "utf8");
@@ -658,9 +657,9 @@ test("C6-6 marketing surfaces carry no removed-subsystem claims", () => {
   );
 });
 
-// --- C6-7：README 形态与 fork 归指防回潮（期望值来源＝行为契约 C-4/C-6 与 lean-readme 红线） ---
+// --- README 形态与 fork 归指防回潮 ---
 
-test("C6-7 README family and fork attribution stay in shape", () => {
+test("README family and fork attribution stay in shape", () => {
   const readme = readFileSync(join(ROOT, "README.md"), "utf8");
   assert.ok(
     readme.includes("## Fork 说明"),
@@ -690,7 +689,7 @@ test("C6-7 README family and fork attribution stay in shape", () => {
     ),
     ".env REACT_APP_HOMEPAGE does not point to the fork"
   );
-  // E20 人类裁决：fork 无商店上架/release/油猴托管，获取面只存在源码编译；
+  // fork 无商店上架/release/油猴托管，获取面只存在源码编译；
   // RELEASES_URL/SITEURL/LOGOURL/USERSCRIPT 变量已随消费面一并移除，禁止回潮。
   for (const gone of [
     "REACT_APP_RELEASES_URL",

@@ -410,7 +410,7 @@ describe("handleTranslate", () => {
           useStream: false,
           temperature: 0.7,
           thinkingMode: "disabled",
-          // 3.x 非 lite flash 不支持 minimal，请求层收敛到 low (#1048)
+          // 3.x 非 lite flash 不支持 minimal，请求层收敛到 low
           thinkingEffort: "minimal",
         },
         usePool: false,

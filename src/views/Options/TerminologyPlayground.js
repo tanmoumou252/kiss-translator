@@ -81,7 +81,7 @@ registerI18n(TERMINOLOGY_PLAYGROUND_I18N);
 // 占位符格式由 apiSetting.placeholder 配置决定，默认取内置第一项 "{{ }}" → 生成 {{1}}、{{2}}…
 const [PLACEHOLDER_START, PLACEHOLDER_END] = BUILTIN_PLACEHOLDERS[0].split(" ");
 
-// 接口条目的运行时必需默认字段（2026-08-20 根因修复）。
+// 接口条目的运行时必需默认字段。
 // 生产引擎的 #apiSetting 直接从 transApis 条目读取，不做默认字段合并
 // （translator.js #apiSetting: #apisMap.get(apiSlug) || DEFAULT_API_SETTING）。
 // 缺 placeholder 会让 #placeholderConfig 的 placeholder.split(" ") 抛 TypeError，
@@ -220,12 +220,12 @@ function stringifyForDisplay(obj) {
   return JSON.stringify(obj, null, 2);
 }
 
-// 截断常量（D6）
+// 截断常量
 const SYSTEM_PROMPT_MAX = 80;
 const GENERIC_MAX = 1200;
 const RESPONSE_MAX = 300;
 
-/** 递归打码，跳过 glossary 与 terms 子树（D7）。 */
+/** 递归打码，跳过 glossary 与 terms 子树。 */
 function maskForDisplay(obj, skipKeys = ["glossary", "terms"]) {
   if (obj === null || obj === undefined) return obj;
   if (typeof obj !== "object") return obj;
@@ -263,7 +263,7 @@ function maskForDisplay(obj, skipKeys = ["glossary", "terms"]) {
   return copy;
 }
 
-/** 从 userMsg 三种互不兼容结构中提取纯文本（D5）。 */
+/** 从 userMsg 三种互不兼容结构中提取纯文本。 */
 function extractUserPromptText(userMsg) {
   if (typeof userMsg === "string") return userMsg;
   if (!userMsg || typeof userMsg !== "object") return null;
@@ -366,7 +366,7 @@ function extractPromptGlossaryEntry(userText, key, value) {
 }
 
 /**
- * 把请求体里「字符串形式的嵌套 JSON」就地展开成对象（C4/V5）。
+ * 把请求体里「字符串形式的嵌套 JSON」就地展开成对象。
  *
  * 用户消息在真实请求体里是字符串：批量模式下 messages[].content 是双重编码的 JSON
  * （`'{"targetLanguage":"zh-CN",...}'`），直接打印满屏 \" 不可读；非批量是带字面
@@ -437,7 +437,7 @@ function expandNestedUserMessage(bodyObj) {
   return copy;
 }
 
-/** 对请求体做差异化截断（D6）：四个系统提示词位置用 SYSTEM_PROMPT_MAX，其余 GENERIC_MAX。 */
+/** 对请求体做差异化截断：四个系统提示词位置用 SYSTEM_PROMPT_MAX，其余 GENERIC_MAX。 */
 function truncateRequestForDisplay(reqObj, i18n) {
   if (!reqObj || typeof reqObj !== "object") return reqObj;
   const copy = { ...reqObj };
@@ -505,7 +505,7 @@ function truncateRequestForDisplay(reqObj, i18n) {
   return copy;
 }
 
-/** 传递状态渲染元数据（D2）：MUI 图标 + 语义色 Chip（未发出=红、值不一致=橙）。 */
+/** 传递状态渲染元数据：MUI 图标 + 语义色 Chip（未发出=红、值不一致=橙）。 */
 const DELIVERY_STATES = {
   delivered: {
     Icon: CheckCircle,
@@ -565,7 +565,7 @@ function DeliveryChip({ state, actualValue, ...rest }) {
   );
 }
 
-/** 根据快照判断术语注入通道（D3）。 */
+/** 根据快照判断术语注入通道。 */
 function buildInjectionChannel(
   { apiType, category, isBatch, batchProtocol },
   i18n
@@ -629,7 +629,7 @@ function buildPromptLabel(
   return "";
 }
 
-/** 根据快照检测每条术语的注入事实（D2）。 */
+/** 根据快照检测每条术语的注入事实。 */
 function detectGlossaryDelivery({
   rawRequest,
   finalUserPrompt,
@@ -686,7 +686,7 @@ function detectGlossaryDelivery({
 
 // 说明类 Alert 的统一「caption 族」排版：正文跟随主题 caption 字号（rem，随
 // Theme.js 注入的 htmlFontSize 缩放），图标同步缩到 16px 等效 rem
-// —— MUI Alert 的 icon slot 硬编码 fontSize: 22（Alert.js:111），不缩会与 12px
+// —— MUI Alert 的 icon slot 硬编码 fontSize: 22（Alert.js），不缩会与 12px
 // 正文视觉失衡。三个接口 note 与结果区的启发式说明共用这一份口径。
 const NOTE_ALERT_SX = {
   fontSize: (t) => t.typography.caption.fontSize,
@@ -734,8 +734,8 @@ const AI_EXAMPLE_SOURCE_LANG_NAME = (
 
 // AI 测试状态的初始（无结果）形态：三处共用同一份定义，防止新增字段时漏改一处造成漂移。
 //   ① useState 初值；
-//   ② 点「测试」时的会话初始化基座（D2：每轮都是全新会话，摘要与 JSON 必然同源）；
-//   ③ 「取消」早退时的状态复位（D8：否则 status 永久停在 testing，按钮死锁到刷新）。
+//   ② 点「测试」时的会话初始化基座（每轮都是全新会话，摘要与 JSON 必然同源）；
+//   ③ 「取消」早退时的状态复位（否则 status 永久停在 testing，按钮死锁到刷新）。
 // 视为只读常量：组件内只读不写（glossaryEntries 仅参与 map/length），不得就地修改。
 const AI_TEST_INITIAL_STATE = {
   status: "idle", // idle | testing | done | error
@@ -1395,7 +1395,7 @@ export default function TerminologyPlayground({
       aiTerms: "",
       useContext: false,
     };
-    // 请求身份快照（D4）：结果区一切派生信息只读请求时快照，不读当前 selectedApi。
+    // 请求身份快照：结果区一切派生信息只读请求时快照，不读当前 selectedApi。
     // 切换接口选择器不会重置结果区，若读 selectedApi 会输出与 rawRequest 矛盾的结论。
     const isBatch =
       !!selectedApi.useBatchFetch &&
@@ -1468,7 +1468,7 @@ export default function TerminologyPlayground({
           },
         },
       });
-      // 取消（D8）：复位为初始无结果态。只 return 不复位会把 status 永久留在
+      // 取消：复位为初始无结果态。只 return 不复位会把 status 永久留在
       // "testing" —— 「测试」按钮永久禁用、「取消」按钮常驻，直到刷新页面。
       if (controller.signal.aborted) {
         setAiTestState(AI_TEST_INITIAL_STATE);
@@ -1490,7 +1490,7 @@ export default function TerminologyPlayground({
         apiSnapshot,
       });
     } catch (error) {
-      // 取消（D8）：与上面的 aborted 早退同一语义，复位而非留在 "testing"。
+      // 取消：与上面的 aborted 早退同一语义，复位而非留在 "testing"。
       // 取消是用户主动行为，不弹错误 Snackbar、不落 error 态。
       if (error?.name === "AbortError") {
         setAiTestState(AI_TEST_INITIAL_STATE);
@@ -2806,7 +2806,7 @@ export default function TerminologyPlayground({
                             从最终序列化 body 提取：批量提示词可能是双重编码的 JSON 字符串
                             （满屏 \" ），非批量可能带字面 \n，两者都在这里反转义后展示。
                             原始 JSON 视图**不渲染本块**：那边 body 已由 expandNestedUserMessage
-                            就地反转义，再显示一份就是重复噪音（这正是上一轮的设计失误）。 */}
+                            就地反转义，再显示一份就是重复噪音。 */}
                         <Box sx={{ mt: 0.5 }}>
                           <Typography variant="caption" color="text.secondary">
                             {i18n(

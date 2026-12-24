@@ -137,7 +137,7 @@ describe("textStylePreview compile cache", () => {
     // 淘汰压力命中锁：工作集必须严格小于容量，且每轮先重访工作集（续期到
     // 最近使用端）再灌入冷键把总访问量推过上限——原形态工作集恒等于容量、
     // 零冷键插入，size 永不超过 PREVIEW_COMPILE_CACHE_LIMIT
-    // （textStylePreview.js:37），淘汰腿根本不执行，命中续期（:29-32）被改
+    // （textStylePreview.js），淘汰腿根本不执行，命中续期被改
     // 成固定插入序也不会变红。断言用对象同一性（toBe）：命中必返原对象。
     previewCompileCache.clear();
     const hotKeys = Array.from(
@@ -676,7 +676,7 @@ describe("preview style remote url sanitization", () => {
 
   test("blocks remote url across plain, space- and CRLF-terminated hex escapes", () => {
     // 三形对照（\75rl / \75 rl / \75<CRLF>rl）：CSS 词法里 CRLF 是一个
-    // 换行 token，转义终止空白须整体消费——与 compileCss.js:196-197 同口径。
+    // 换行 token，转义终止空白须整体消费——与 compileCss.js 同口径。
     for (const styleCode of [
       "background-image: \\75rl(https://tracker.example/a.png)",
       "background-image: \\75 rl(https://tracker.example/b.png)",

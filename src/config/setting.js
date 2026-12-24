@@ -173,7 +173,7 @@ export const DEFAULT_TRANBOX_SETTING = {
 };
 
 // 字幕翻译默认设置与样式/模式常量已随字幕板块删除，
-// 存量键由 V7 迁移 migrateSubtitleRemoval（libs/storage.js）整键清理。
+// 存量键由迁移 migrateSubtitleRemoval（libs/storage.js）整键清理。
 
 // 预设配置规则的在线订阅 URL 地址列表 (从服务器拉取全球主流网站的最优适配 CSS 选择器规则)
 export const DEFAULT_SUBRULES_LIST = [

@@ -3607,7 +3607,7 @@ describe("TerminologyPlayground", () => {
     act(() => root.unmount());
   });
 
-  test("C4: the expanded prompt panel is summary-view only (hidden in raw JSON view)", async () => {
+  test("the expanded prompt panel is summary-view only (hidden in raw JSON view)", async () => {
     mockResolvedTransApis.push(
       mockResolvedApi({ apiSlug: "openai", apiName: "OpenAI" })
     );
@@ -3754,7 +3754,7 @@ describe("TerminologyPlayground", () => {
     expect(selectCss).toMatch(/width:\s*200px/);
     expect(selectCss).toMatch(/margin-top:\s*16px/);
 
-    // 折行根因修复：操作区 Stack 必须走 flex gap，而不是 sibling margin-left。
+    // 折行成因修复：操作区 Stack 必须走 flex gap，而不是 sibling margin-left。
     const stackCss = ownRuleText(stack);
     expect(stackCss).toMatch(/gap:\s*8px/);
     expect(stackCss).not.toMatch(/margin-left/);
@@ -4001,7 +4001,7 @@ describe("TerminologyPlayground", () => {
     });
   }
 
-  /** 把请求/响应面板都切到原始 JSON 视图（视图偏好跨轮保留，D4）。 */
+  /** 把请求/响应面板都切到原始 JSON 视图（视图偏好跨轮保留）。 */
   function showBothRawViews() {
     clickTestid("terminology-ai-req-toggle");
     clickTestid("terminology-ai-resp-toggle");
@@ -4071,7 +4071,7 @@ describe("TerminologyPlayground", () => {
     });
     await flushEffects();
 
-    // 视图偏好未被重置（D4），JSON 只含第二轮内容。
+    // 视图偏好未被重置，JSON 只含第二轮内容。
     const req2 = queryTestid("terminology-ai-req-json").textContent;
     const resp2 = queryTestid("terminology-ai-resp-json").textContent;
     expect(req2).toContain("gpt-4-r2");
@@ -4275,9 +4275,8 @@ describe("TerminologyPlayground", () => {
     // DOM 中；该断言为验红契约，不允许放宽为"不崩溃即可"。
     expect(softGlossary.textContent).not.toContain("term4");
     expect(softGlossary.textContent).not.toContain("term5");
-    // act（展开）：点击软术语块独立展开开关（testid 见 Fix C Replacement 4b，
-    // 与检测表既有 terminology-ai-glossary-toggle 互不冲突，避免 done 态
-    // >4 条时 DOM 出现双 testid）。
+    // act（展开）：点击软术语块独立展开开关（与检测表既有 terminology-ai-glossary-toggle
+    // 互不冲突，避免 done 态 >4 条时 DOM 出现双 testid）。
     clickTestid("terminology-ai-glossary-toggle-soft");
     // 断言 3（展开全量）：展开后渲染全部 6 条，溢出条目 term4/term5 可见。
     expect(
@@ -4419,7 +4418,7 @@ describe("TerminologyPlayground", () => {
   });
 });
 
-test("C1 Red：maskForDisplay 对零 own 键非纯对象返回类型标签而非空对象 {}", () => {
+test("maskForDisplay 对零 own 键非纯对象返回类型标签而非空对象 {}", () => {
   // 原型非 Object.prototype、own 可枚举键为空（等价原生 Response 的形态）。
   class FakeResponse {}
   // 旧实现展开得 {}，丢失类型信息 → Red；新实现诚实呈现类型标签。

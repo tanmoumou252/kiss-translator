@@ -93,7 +93,7 @@ describe("resolvePanelCursors platform gating", () => {
     expect(panelCursor("move")).toBe("move");
   });
 
-  // PR 审查 E2（2026-10-24）：字面量锁定——各键位图值互异（防止 base64
+  // 字面量锁定——各键位图值互异（防止 base64
   // 在键间串位仍绿）且每键携带自己的回退关键字；关键字表与回退映射一致。
   // 注意：ns 为 s 的别名键（同字形、回退 ns-resize），互异性按「完整值
   // （payload+回退）」判定而非裸 payload。
@@ -118,7 +118,7 @@ describe("resolvePanelCursors platform gating", () => {
     );
   });
 
-  // PR 审查 r3（2026-10-24）：互异性检查无法发现「两个方向的 payload 互
+  // 互异性检查无法发现「两个方向的 payload 互
   // 相交换」（互换后集合大小不变）。补方向↔内容对应校验：解码每键位图的
   // 白色像素，断言其质心朝向与方向键一致。期望朝向由设计规范推导（字形 =
   // 微尖折角 + 长线 + 短线朝该方向递进，白色笔画质心偏向尖端一侧；move 为

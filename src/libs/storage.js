@@ -577,7 +577,7 @@ export const migrateStoredSettingToV2 = async (
   return migrateSettingPromptsToV2(setting);
 };
 
-// --- 撤销功能面的存量设置自愈迁移（V6）---
+// --- 撤销功能面的存量设置自愈迁移 ---
 // 删除面：文件翻译 / 本地 AI / 图片翻译 / 外部插件宿主 / 版本更新检测。
 // 幂等纯函数：重复执行结果不变；transApis 缺失或非数组时跳过实例过滤。
 // 删键/删实例字面量全部收敛在函数体内（移除审计 tripwire 按函数体范围豁免）。
@@ -630,7 +630,7 @@ export const migrateRemovedFeatureSettings = (setting = {}) => {
   return next;
 };
 
-// --- 移除字幕翻译板块后的存量设置自愈迁移（V7）---
+// --- 移除字幕翻译板块后的存量设置自愈迁移 ---
 // 删除面：字幕设置整键（判键不判值：垃圾类型同样整键删除）+
 // transApis[] 条目的字幕提示词引用（slug/内联/legacy id）+
 // setting.prompts 中字幕/总结类目的自定义提示词 + 遗留 id 引用。
@@ -677,7 +677,7 @@ export const migrateSubtitleRemoval = (setting = {}) => {
   return next;
 };
 
-// --- 移除字幕翻译板块后的缓存全清（V7，异步一次性）---
+// --- 移除字幕翻译板块后的缓存全清（异步一次性）---
 // 删除面：IndexedDB 字幕/ASR 两库 + CacheStorage 字幕/上下文两键（精确键删除，
 // 严禁前缀清空误伤网页翻译缓存 URL_CACHE_TRAN）+ localStorage ASR 语言偏好两键。
 // 存在性守卫：对应 API 缺失时跳过该项；deleteDatabase onblocked/onerror →
@@ -821,9 +821,9 @@ export const runDataMigration = async () => {
         await setObj(STOKEY_SETTING_BACKUP_V3_BEFORE_V4, rawSetting);
       }
       nextSetting = migrateSettingToV5(migrateSettingToV3(v2Setting));
-      // V6：撤销功能面的存量键/实例清理（幂等，随链一次完成）。
+      // 撤销功能面的存量键/实例清理（幂等，随链一次完成）。
       nextSetting = migrateRemovedFeatureSettings(nextSetting);
-      // V7：移除字幕翻译板块后的存量键清理（幂等，随链一次完成）。
+      // 移除字幕翻译板块后的存量键清理（幂等，随链一次完成）。
       nextSetting = migrateSubtitleRemoval(nextSetting);
     }
     if (needsThemeMigration) {
@@ -857,11 +857,11 @@ export const normalizeStoredSetting = (rawSetting) => {
       ? migrateSettingToV5(rawSetting)
       : rawSetting;
 
-  // V6：撤销功能面的存量键/实例清理在每次读取入口幂等应用，
+  // 撤销功能面的存量键/实例清理在每次读取入口幂等应用，
   // 保证未跑完持久化迁移的存量存储在内存路径同样自愈。
   setting = migrateRemovedFeatureSettings(setting);
 
-  // V7：移除字幕翻译板块后的存量键清理同样在读取入口幂等应用（版本无关，
+  // 移除字幕翻译板块后的存量键清理同样在读取入口幂等应用（版本无关，
   // 覆盖断电态/浅合并复活残留）。
   setting = migrateSubtitleRemoval(setting);
 

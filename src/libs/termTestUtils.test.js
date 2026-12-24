@@ -340,7 +340,7 @@ describe("termTestUtils generateTermTestText strict literal $ sample integrity",
   });
 });
 
-// ─── generateTermTestText 显式 seed 轮换（Task 11） ──────────────────────────
+// ─── generateTermTestText 显式 seed 轮换 ──────────────────────────
 describe("termTestUtils generateTermTestText seed rotation", () => {
   const parsed = parseTerms("API,接口;APIKey,应用编程接口;GPT,生成式预训练");
 
@@ -954,9 +954,9 @@ describe("termTestUtils generateTermTestText conflict placeholder literal sample
   });
 });
 
-// ─── M2/M6：零宽转义样例 + 冲突对去重分隔符 ─────────────────────────────────
+// ─── 零宽转义样例与冲突对去重分隔符 ─────────────────────────────────
 describe("termTestUtils word-boundary escape and conflict pair dedup", () => {
-  test("M2：\\b 词边界转义解码为空串，\\bAPI\\b 产出自动样例而非 unsupported", () => {
+  test("词边界转义解码为空串，\\bAPI\\b 产出自动样例而非 unsupported", () => {
     const parsed = parseTerms("\\bAPI\\b");
     const cases = generateTermTestText(parsed);
     const single = cases.filter((c) => c.type === "single");
@@ -967,13 +967,13 @@ describe("termTestUtils word-boundary escape and conflict pair dedup", () => {
     expect(cases.some((c) => c.type === "unsupported")).toBe(false);
   });
 
-  test("M2 回归：一般正则元字符仍判 unsupported（不放宽）", () => {
+  test("回归：一般正则元字符仍判 unsupported（不放宽）", () => {
     const parsed = parseTerms("API\\.\\d+,版本");
     const cases = generateTermTestText(parsed);
     expect(cases.some((c) => c.type === "unsupported")).toBe(true);
   });
 
-  test("M6：含冒号 key 的冲突对独立记录（去重键不因 : 撞车）", () => {
+  test("含冒号 key 的冲突对独立记录（去重键不因 : 撞车）", () => {
     const parsed = parseTerms("a:,v1;a,v2;a:b:c,v3");
     const conflicts = detectTermConflicts(parsed);
     // 3 对冲突：(a:, a:b:c)、(a, a:b:c)、(a, a:)，各自独立记录
@@ -1166,8 +1166,8 @@ describe("termTestUtils selectDisplayedResults", () => {
   });
 });
 
-// ─── 冲突分析记忆化与 conflicts 复用（统一计划 20260829 Task 4）──────────────
-describe("termTestUtils 冲突分析记忆化（统一计划 20260829 Task 4）", () => {
+// ─── 冲突分析记忆化与 conflicts 复用 ──────────────
+describe("termTestUtils 冲突分析记忆化", () => {
   function installCountingRegExp() {
     const RealRegExp = RegExp;
     let count = 0;
@@ -1254,7 +1254,7 @@ describe("termTestUtils 冲突分析记忆化（统一计划 20260829 Task 4）"
 
 // ─── 零宽断言样例回验与空样例守卫 ───────────────────────────────────────────
 describe("termTestUtils zero-width assertion sample validation", () => {
-  test("M2 回归：\\bAPI\\b 自动样例仍生成且能被原始正则命中", () => {
+  test("回归：\\bAPI\\b 自动样例仍生成且能被原始正则命中", () => {
     const parsed = parseTerms("\\bAPI\\b");
     const cases = generateTermTestText(parsed);
     expect(

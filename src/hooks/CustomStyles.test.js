@@ -151,8 +151,8 @@ describe("useStyleList.addStyle contract", () => {
   });
 
   test("propagates storage rejection on create, rename and delete", async () => {
-    // 契约来源：CustomStyles.js:39-55/62-72/75-87——三通道透传 updateSetting
-    // 的 Promise，调用方据写结果决定是否收口草稿；透传断链（改回不返回）会让
+    // 契约来源：CustomStyles.js 三通道透传 updateSetting
+    // 的 Promise，调用方据写结果决定是否结束草稿；透传断链（改回不返回）会让
     // 写失败被静默当成成功，草稿在失败时被清除而不可重试。
     const view = renderStyleListProbe();
     const failure = new Error("storage write failed");

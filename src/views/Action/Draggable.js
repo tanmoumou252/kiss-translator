@@ -325,7 +325,7 @@ export default function Draggable({
   // path that writes the initial transform, so it must finish synchronously
   // before the browser paints the first frame. A passive useEffect runs after
   // the first paint, which lets the fixed top:0/left:0 container flash at the
-  // viewport origin before its saved position lands (#1116, PR #1117 review).
+  // viewport origin before its saved position lands.
   useLayoutEffect(() => {
     if (!snapEdge || !!origin) {
       return;

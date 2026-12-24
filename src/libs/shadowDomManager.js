@@ -153,11 +153,11 @@ export default class ShadowDomManager {
       }
       // 戳非当前求值（含旧格式空串戳），或戳相同但宿主残缺（断连 / 无
       // shadowRoot）：视为更早求值周期的残留或残缺宿主，待新宿主构建
-      // 完成后退役。
+      // 完成后移除。
       foreignHost = existing;
     }
 
-    // 先完整构建新宿主，再退役旧宿主：构建中途抛错时旧宿主仍留在文档中
+    // 先完整构建新宿主，再移除旧宿主：构建中途抛错时旧宿主仍留在文档中
     // 可用，show() 的 catch 经 #unmount 清理半成品新宿主。
     const host = document.createElement("div");
     host.id = this._id;

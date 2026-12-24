@@ -321,7 +321,7 @@ button.kt-options-nav__link { width: 100%; border: none; background: transparent
 .kt-style-manager { margin-top: 20px; }
 /* 样式库操作簇：胶囊按钮组（假分体·两成员各扛恒定义）。M3 无一等分体
    按钮，此为官方替代「独立按钮成组」的胶囊收紧项目扩展组件（M3 分体按钮变体）。
-   外 full 内 4px 收口；状态层/焦点环交成员 MUI Button，组壳不造环。 */
+   外 full 内 4px 圆角；状态层/焦点环交成员 MUI Button，组壳不造环。 */
 .kt-style-split-group { display: inline-flex; align-items: stretch; gap: 2px; }
 .kt-style-split-group .MuiButton-root { min-height: 40px; }
 .kt-style-split-group__leading { border-radius: 9999px 4px 4px 9999px; }

@@ -113,7 +113,7 @@ async function seed(root, dir) {
 }
 
 test("zx CLI entry executes archive main and fails loudly on missing build", async () => {
-  // 契约（C-3）：zx 以动态 import 运行脚本且不回写 process.argv，入口闸必须
+  // zx 以动态 import 运行脚本且不回写 process.argv，入口闸必须
   // 取 CLI 注入的全局 __filename。build 未就绪时 main 必须非零退出且报错
   // 有声（含 "Build output missing"）——入口闸恒假即静默零产物违约。
   const tmp = await fs.mkdtemp(path.join(os.tmpdir(), "archive-entry-"));
@@ -203,7 +203,7 @@ test("zx CLI entry produces five zips when sources are ready", async (t) => {
 });
 
 test("bare node entry refuses to run silently (must go loud, not zero-output)", async () => {
-  // 契约（C-4）：只应经 zx 运行。裸 node 直跑必须非零退出且在 stderr
+  // 只应经 zx 运行。裸 node 直跑必须非零退出且在 stderr
   // 指出正确入口，绝不可以 Exit 0 零产物静默通过。
   const tmp = await fs.mkdtemp(path.join(os.tmpdir(), "archive-bare-"));
   try {

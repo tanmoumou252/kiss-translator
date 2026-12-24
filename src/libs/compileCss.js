@@ -7,7 +7,7 @@
 // 直接复合）；②预览作用域策略不接受的结构（选择器列表、伪类函数参数内
 // 的 &，判 unsupported 可保存不预览）。词法级残渣（CDO/CDATA、块内
 // at-rule、声明值中的非常规 token、纯 NBSP 草稿等）按原文透传交浏览器
-// 裁决，不为该层加闸——本契约是校验面的收口线，后续新校验仅限「浏览器
+// 裁决，不为该层加闸——本契约是校验面的边界，后续新校验仅限「浏览器
 // 静默丢弃且用户无反馈」新形态的等价识别。
 // 掩码 NUL 占位的 at-rule 头判据：以字符串拼接构造正则，避免字面量中的
 // 控制字符触发 no-control-regex（CI 构建将警告升级为错误）；语义同
@@ -897,7 +897,7 @@ export function compileCss(scopeClass, raw) {
                 !hashTokenStart
               ) {
                 // 裸 url token 与主循环 url 分支同判据：内容掩码置零，
-                // 跳过至收口 )；# 前缀是 hash token，括号结构性在场不跳
+                // 跳过至闭合 )；# 前缀是 hash token，括号结构性在场不跳
                 k = ident.end + 1;
                 while (k < raw.length && isCssWs(raw[k])) k += 1;
                 if (raw[k] !== '"' && raw[k] !== "'") {

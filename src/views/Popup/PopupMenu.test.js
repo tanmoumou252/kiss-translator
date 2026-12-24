@@ -422,7 +422,7 @@ describe("Popup menu placement", () => {
 
   test("never declares aria-multiselectable (menu role forbids it; multi-select semantics live on menuitemcheckbox rows)", () => {
     // 多选语义承载于行级 role="menuitemcheckbox"+aria-checked（生产先例
-    // PopupTextPanel.js:710-714）；PopupMenu 无 multiSelect prop（固定解构
+    // PopupTextPanel.js）；PopupMenu 无 multiSelect prop（固定解构
     // 无 rest 透传），多选形态由 children 直接给出 checkbox 行来实证。
     const paper = render({ direction: "down" }, [
       <MenuItem key="multi-one" role="menuitemcheckbox" aria-checked selected>
@@ -447,9 +447,9 @@ describe("Popup menu placement", () => {
   });
 
   test("never hands Menu a Fragment child (MUI rejects that shape outright)", () => {
-    // 事实依据：MenuList.js:196-200 在非 production 对 Fragment 子节点直接
+    // 事实依据：MenuList.js 在非 production 对 Fragment 子节点直接
     // console.error("MUI: The Menu component doesn't accept a Fragment as a
-    // child.")；MenuList.js:185-215 的 selected 前瞻与 :216-228 的 tabIndex 注入
+    // child.")；MenuList.js 的 selected 前瞻与 tabIndex 注入
     // 都按 React.Children 逐项计数，Fragment 让它只看到一个"项"。
     // Jest 默认不因 console.error 失败，故此处显式断言其发生。
     const errorSpy = jest.spyOn(console, "error").mockImplementation(() => {});

@@ -467,8 +467,8 @@ describe("rules enabled state", () => {
 });
 
 // ─── 术语规则链路集成测试 ─────────────────────────────────────────────────
-// 覆盖完整链路：原始规则（含 terms/aiTerms）→ mergeRules（rules.js:121-139）
-// → matchRule → Translator 构造消费 rule.terms（translator.js:872）
+// 覆盖完整链路：原始规则（含 terms/aiTerms）→ mergeRules（rules.js）
+// → matchRule → Translator 构造消费 rule.terms（translator.js）
 // → 占位符替换与还原。断言经规则合并后的 terms 在翻译器中产生正确替换。
 describe("rules terms integration（规则链路：原始规则 → 合并 → Translator → 占位符还原）", () => {
   let originalIntersectionObserver;

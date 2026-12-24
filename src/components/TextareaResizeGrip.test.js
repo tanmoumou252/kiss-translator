@@ -86,7 +86,7 @@ describe("TextareaResizeGrip", () => {
       value: 600,
     });
     // jsdom 未实现 pointer capture（原型上无此方法，spyOn 会抛
-    // "not a function"），沿用上游先例（DraggableResizable.test.js:47）
+    // "not a function"），沿用上游先例（DraggableResizable.test.js）
     // 的直接赋值形态，测试结束后删除还原。
     HTMLElement.prototype.setPointerCapture = jest.fn();
     HTMLElement.prototype.releasePointerCapture = jest.fn();
@@ -281,7 +281,7 @@ describe("TextareaResizeGrip", () => {
 
   // 锁定态播报钳制不回归：锁定值仍按 [64, valuemax] 钳制播报，播报下界
   // 取经手柄可达的最小高度 64。本用例为防御性断言（锁定值生产链路恒
-  // ≥64，src/hooks/useTextareaHeightLock.js:114/:190），防 prop 直传越界
+  // ≥64，useTextareaHeightLock.js 的播放与计时常量），防 prop 直传越界
   // 回归。
   test("clamps the announced value to the locked lower bound when locked", async () => {
     const onResize = jest.fn();
@@ -722,7 +722,7 @@ describe("TextareaResizeGrip", () => {
     await act(async () => root.unmount());
   });
 
-  // 对照防过修：锁定态 Escape 仍须阻断默认语义与冒泡（弹窗壳不被误关），
+  // 对照验证：锁定态 Escape 仍须阻断默认语义与冒泡（弹窗壳不被误关），
   // 收窄只针对未锁定态。
   test("still blocks locked Escape propagation so ancestor handlers are not reached", async () => {
     const onRelease = jest.fn();

@@ -19,7 +19,7 @@ const ORIGINAL_INNER_HEIGHT = window.innerHeight;
 // 「单帧、无 runAllTimers」的推进意图同构）。不使用 fake timers：Jest 27
 // 的 ModernFakeTimers.useFakeTimers() 不转发 shouldClearNativeTimers，而
 // MUI TextareaAutosize 的卸载清理会无条件 cancelAnimationFrame(-1) 哨兵
-// （TextareaAutosize.js:141/169），fake 环境下 sinon 必产原生定时器告警；
+// （TextareaAutosize.js），fake 环境下 sinon 必产原生定时器告警；
 // 真实定时器下该调用是静默 no-op。
 const advanceFrame = () =>
   act(() => new Promise((resolve) => requestAnimationFrame(resolve)));

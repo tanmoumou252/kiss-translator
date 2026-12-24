@@ -128,8 +128,7 @@ export function buildHueSliderSx(trackStops) {
       boxShadow: "0 2px 8px rgba(0, 0, 0, .3)",
     },
     // 同选择器兜底须后置于基础规则：同特异性靠源码顺序胜出。opacity 须
-    // 显式归一——MUI rail 基础样式自带 opacity: 0.38（@mui/material/Slider
-    // Slider.js:144），forced-colors 域不接管 opacity，38% alpha 下
+    // 显式归一——MUI rail 基础样式自带 opacity: 0.38（@mui/material/Slider），forced-colors 域不接管 opacity，38% alpha 下
     // CanvasText 对比跌破 WCAG 1.4.11 非文本 3:1。
     "@media (forced-colors: active)": {
       "& .MuiSlider-rail": { background: "CanvasText", opacity: 1 },
@@ -799,9 +798,9 @@ function TemplateSelectModal({
       onClose={handleClose}
       onKeyDown={handleDialogKeyDown}
       aria-labelledby={titleId}
-      // 禁用 FocusTrap 的自带焦点恢复（FocusTrap.js:122-135 cleanup 在
+      // 禁用 FocusTrap 的自带焦点恢复（cleanup 在
       // open=false 瞬间执行——弹窗仍挂载、ModalManager 的 aria-hidden 仍在
-      // #root 上，此时 nodeToRestore（= opener，FocusTrap.js:239-242 经
+      // #root 上，此时 nodeToRestore（= opener，经
       // focus 事件 relatedTarget 捕获，jsdom 无 relatedTarget 故测试不可
       // 见）原生聚焦会把焦点放回 aria-hidden 子树，触发 chrome Blocked
       // aria-hidden 告警）。回退改由下方 onExited 的 aria-hidden 守卫承担：

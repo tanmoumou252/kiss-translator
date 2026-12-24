@@ -1,5 +1,5 @@
-// 存储迁移验收测试（行为契约 C1）：移除字幕翻译板块（V7）后的存量设置自愈
-// 与缓存全清。期望值由契约推导，禁止抄录实现。触发空间矩阵 7 行全覆盖 +
+// 存储迁移验收测试：移除字幕翻译板块后的存量设置自愈
+// 与缓存全清。期望值由行为要求推导，禁止抄录实现。触发空间矩阵 7 行全覆盖 +
 // 幂等 + 保留面不沾（BuiltinAI 翻译链 / tranboxSetting / 无关顶层键）。
 const originalClient = process.env.REACT_APP_CLIENT;
 process.env.REACT_APP_CLIENT = "web";
@@ -20,7 +20,7 @@ const { CURRENT_SETTINGS_VERSION } = require("../config/prompt");
 const { APP_LCNAME } = require("../config/app");
 const { CACHE_NAME } = require("../config/storage");
 
-// CacheStorage 契约 C1（E1 返工修正）：真实条目位于命名缓存 CACHE_NAME 内且键
+// CacheStorage 行为约定：真实条目位于命名缓存 CACHE_NAME 内且键
 // 携带 ?query 后缀（libs/cache.js caches.open(CACHE_NAME)；HEAD apis/index.js
 // cacheInput 形态）；只删字幕/上下文两键族，严禁误伤网页翻译缓存（/translate）。
 const SUBTITLE_CACHE_URL = `https://${APP_LCNAME}/subtitle`;
@@ -52,8 +52,8 @@ const buildLegacySetting = () => ({
   ],
 });
 
-describe("migrateSubtitleRemoval (C1 · V7)", () => {
-  test("exports the V7 migration and cache purge functions", () => {
+describe("migrateSubtitleRemoval", () => {
+  test("exports the subtitle-removal migration and cache purge functions", () => {
     expect(typeof migrateSubtitleRemoval).toBe("function");
     expect(typeof purgeSubtitleCaches).toBe("function");
   });
@@ -96,7 +96,7 @@ describe("migrateSubtitleRemoval (C1 · V7)", () => {
       apiSlug: "builtin",
       apiType: "BuiltinAI",
     });
-    // transApis 非数组时跳过实例级清理（类型门，仿 V6 模式）。
+    // transApis 非数组时跳过实例级清理（类型门，沿用既有迁移模式）。
     const broken = migrateSubtitleRemoval({ transApis: "not-an-array" });
     expect(broken.transApis).toBe("not-an-array");
   });
@@ -118,7 +118,7 @@ describe("migrateSubtitleRemoval (C1 · V7)", () => {
     expect("subtitleSetting" in migrated).toBe(false);
   });
 
-  test("matrix row 7: residue at version >= V7 is still removed (no version gate)", () => {
+  test("matrix row 7: residue at the current version is still removed (no version gate)", () => {
     const migrated = migrateSubtitleRemoval({
       version: 7,
       subtitleSetting: { enabled: true },
@@ -155,7 +155,7 @@ describe("migrateSubtitleRemoval (C1 · V7)", () => {
   });
 });
 
-describe("purgeSubtitleCaches (C1 · 缓存全清)", () => {
+describe("purgeSubtitleCaches", () => {
   const originalIndexedDB = global.indexedDB;
   const originalCaches = global.caches;
 
@@ -196,7 +196,7 @@ describe("purgeSubtitleCaches (C1 · 缓存全清)", () => {
       keys: async () => [subtitleKey, contextKey, translateKey],
       delete: namedDel,
     }));
-    // 顶层默认缓存无真实条目（E1 反例锁：裸键顶层删除对命名缓存条目无效）。
+    // 顶层默认缓存无真实条目（反例：裸键顶层删除对命名缓存条目无效）。
     const topDel = jest.fn(async () => true);
     global.caches = { open, delete: topDel };
     await purgeSubtitleCaches();

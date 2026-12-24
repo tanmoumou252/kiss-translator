@@ -87,7 +87,7 @@ test("shadow menus retain the theme scope while navigating, searching and select
 
 test("purpose dropdown renders every option in DOM order as a vertical single-select list", () => {
   // 回归锁：五个真实目的项（对齐 SELECTOR_FIELDS：selector/ignoreSelector/
-  // rootsSelector/keepSelector/blockSelector，见 libs/selectorList.js:3-9）纵向单列 +
+  // rootsSelector/keepSelector/blockSelector，见 libs/selectorList.js）纵向单列 +
   // 单选 ARIA，与视觉列数解耦。
   const host = document.createElement("div");
   document.body.appendChild(host);

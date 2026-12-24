@@ -192,8 +192,6 @@ describe("icon snapshot sync gates on isLoading", () => {
       // MUI 经典为裸 path；存 mui 时最终 DOM 不得出现 Lucide 包裹特征。
       expect(container.innerHTML).not.toBe("");
       expect(container.innerHTML).not.toContain('stroke-width="2"');
-      // 正向自证：下方 lucide 用例确认 Lucide 包裹特征真实存在，
-      // 否则本负向断言会在 MD3 bundle 删除后永真（空转失守）。
     } finally {
       act(() => root.unmount());
     }

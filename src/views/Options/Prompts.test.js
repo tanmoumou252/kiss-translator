@@ -189,7 +189,7 @@ describe("Prompts", () => {
       const grip = fieldRoot.querySelector('[role="slider"]');
       expect(grip).not.toBeNull();
       // 清空内容 → 手柄不在场；回填 → 重新在场（字段 onChange 经
-      // CodeField rest 透传，CodeField.js:15 `{...rest}`；原生 setter
+      // CodeField rest 透传，CodeField.js `{...rest}`；原生 setter
       // 先例同 TranForm.test.js 900-907）。
       const setTextareaValue = Object.getOwnPropertyDescriptor(
         HTMLTextAreaElement.prototype,

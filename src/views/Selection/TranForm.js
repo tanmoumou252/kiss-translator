@@ -73,7 +73,7 @@ const resolveActiveApiSlugs = (apiSlugs, optApis) => {
   return apiSlugs.filter((slug) => validSlugs.has(slug));
 };
 
-// MUI 自持焦点（MenuList.js:216-225 给选中项克隆 autoFocus:true）不经
+// MUI 自持焦点（MenuList 给选中项克隆 autoFocus:true）不经
 // scriptFocus()：脚本化聚焦会被浏览器判给 :focus-visible，纯鼠标打开也长出
 // 焦点框。关掉 MUI 三键后由本组件在 Paper 挂载时经 scriptFocus() 交接焦点
 // （模态裁决留在 hooks/focusModality.js 单源），先例同形：

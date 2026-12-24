@@ -214,7 +214,7 @@ describe("PopupCont service menu single-select semantics", () => {
 
   test("an apiSlug absent from services yields zero checked rows (documented boundary)", async () => {
     // 刻画现状：菜单按 rule.apiSlug 原值比较，不归一化。0-checked 的
-    // radio 组合规兜底由上游 resolveApiSelection 回落承担（apiSelection.js:20-23），
+    // radio 组合规兜底由上游 resolveApiSelection 回落承担（apiSelection.js），
     // 不在本菜单渲染层。若未来在此归一，须同步改此用例。
     const view = renderPopupCont("does-not-exist");
     try {

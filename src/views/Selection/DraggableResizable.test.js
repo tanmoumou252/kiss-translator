@@ -210,10 +210,10 @@ describe("DraggableResizable auto height bounds", () => {
     expect(panel.setPosition).not.toHaveBeenCalled();
   });
 
-  // 真红主路径：Windows+Chromium 判定命中（UA-CH mock）下面板 8 向 resize
+  // 主路径：Windows+Chromium 判定命中（UA-CH mock）下面板 8 向 resize
   // 手柄与标题栏拖动区必须使用共享自绘位图光标——Windows Chromium 在硬件
   // 覆盖层合成路径下会把单色系统光标渲染成白色，位图光标使显示颜色确定
-  // 化；关键字仅作位图加载失败回退。当前实现为裸关键字，本用例首跑必红。
+  // 化；关键字仅作位图加载失败回退。
   test("panel handles use shared bitmap cursors on Windows Chromium", () => {
     Object.defineProperty(window.navigator, "userAgentData", {
       configurable: true,

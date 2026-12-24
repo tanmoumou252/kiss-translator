@@ -267,7 +267,7 @@ button:active > .kt-popup-switch[data-checked="true"]::after { left: 21px; }
 .kt-popup-menu-title { padding: 6px 10px 4px; color: var(--kt-onv); font-size: 11px; font-weight: 600; }
 /* 选中状态由行首分发器勾选字形呈现（PopupTextPanel 多选行 = CheckBox 字形
    mui/lucide 交换；pattern 菜单行首 radio 图标恒挂载），菜单行不自带勾。
-   主题基槽 ::before 勾形绘制已在 M3Theme 整体退役（勾槽退役），此处不再
+   主题基槽 ::before 勾形绘制已在 M3Theme 整体移除，此处不再
    需要任何剥除/封杀规则。 */
 .kt-popup-pattern-option.MuiMenuItem-root { min-height: 48px; display: flex; align-items: center; gap: 12px; padding: 0 16px; }
 /* 选中实底特异性 (0,4,0)：恒压 MUI 基槽状态规则（hover/selected:hover/focusVisible

@@ -86,9 +86,9 @@ export const SETTINGS_VERSION_V2 = 2;
 export const SETTINGS_VERSION_V3 = 3;
 export const SETTINGS_VERSION_V4 = 4;
 export const SETTINGS_VERSION_V5 = 5;
-// V6：撤销文件翻译/本地 AI/图片翻译/插件宿主/版本更新检测的存量设置清理。
+// 撤销文件翻译/本地 AI/图片翻译/插件宿主/版本更新检测的存量设置清理。
 export const SETTINGS_VERSION_V6 = 6;
-// V7：移除字幕翻译板块（含 ASR/视频摘要/断句演练场）的存量设置清理。
+// 移除字幕翻译板块（含 ASR/视频摘要/断句演练场）的存量设置清理。
 export const SETTINGS_VERSION_V7 = 7;
 export const CURRENT_SETTINGS_VERSION = SETTINGS_VERSION_V7;
 
@@ -555,7 +555,7 @@ export function getVlmPromptOptions(prompts = [], api) {
 }
 
 export function resolveVlmPromptSlug(slug, api) {
-  // 插件 index-translate/openai-compatible-bundle 退役映射已随插件体系删除。
+  // 插件 index-translate/openai-compatible-bundle 映射已随插件体系删除。
   return slug;
 }
 

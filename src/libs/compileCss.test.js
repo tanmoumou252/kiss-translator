@@ -1403,7 +1403,7 @@ describe("compileCss declaration-value context", () => {
     // 无注释形态由本 describe「keeps custom-property pseudo-like functions
     // and later declarations valid」锁定；带注释形态须同值——注释是 token
     // 分隔符，不得切换声明值语境；注释在 stripped 中写作字面 "/**/"
-    // （compileCss.js:383），属性名与冒号间的注释须整体跳过
+    // （compileCss.js），属性名与冒号间的注释须整体跳过
     const withoutComment = compileCss("kt-scope-x", "--x:is(&); color: red");
     expect(withoutComment.valid).toBe(true);
     const withComment = compileCss("kt-scope-x", "--x/*c*/:is(&); color: red");
@@ -1493,8 +1493,7 @@ describe("compileCss amp compound syntax on all candidate paths", () => {
   });
 
   test("reports syntax when a non-leading structural & compounds a type selector", () => {
-    // & 与类型选择器直接复合属"浏览器静默丢弃"形态（compileCss.js:18-19
-    // 头注），须在每条候选路径置 syntax 旗标；成员级复合闸只查逗号成员的
+    // & 与类型选择器直接复合属"浏览器静默丢弃"形态（compileCss.js 头注），须在每条候选路径置 syntax 旗标；成员级复合闸只查逗号成员的
     // 首字符，& > &span 的第二个 & 不在成员首，须由 token 级核查补位
     expect(compileCss("kt-scope-x", "& > &span { color: red }")).toEqual({
       css: "",

@@ -5942,7 +5942,7 @@ export const I18N = {
     tr: `Kapat`,
     vi: "Đóng",
   },
-  // 迁移恢复键（2026-12-16 字幕移除波）：以下键原由已删除的
+  // 迁移恢复键：以下键原由已删除的
   // locales/subtitlePlayground.js 与 locales/asr.js 承载，因保留侧仍在消费
   // （Playground 文本翻译 tab、TranForm/TranCont、ServiceForm ASR 时间戳支持字段）
   // 而迁入主字典；ru 值由文件尾部 RU_I18N 合并逻辑填充（缺 RU 条目时英文兜底）。

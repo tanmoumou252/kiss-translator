@@ -67,7 +67,7 @@ describe("useIconAccent", () => {
   });
 
   test("tolerates a dirty snapshot write via a finite light family (no NaN/loop)", () => {
-    // 归一单点：setIconColorSnapshot 入口即归一（m3.js:194-198），
+    // 归一单点：setIconColorSnapshot 入口即归一（m3.js），
     // 脏值经 store→hook 仍得合法 light 家族；断言 hue 有限且 primary 为
     // 6 位 hex，证明 hook 不脏读、不 NaN、useSyncExternalStore 透传
     // getIconColorSnapshot（返回稳定字符串）不触发 React18 无限重渲染。

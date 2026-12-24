@@ -1,5 +1,5 @@
-// 存储迁移验收测试（行为契约 C1）：撤销文件翻译/本地 AI/图片翻译/插件宿主/
-// 版本更新检测后的存量设置自愈。期望值由契约推导，禁止抄录实现。
+// 存储迁移验收测试：撤销文件翻译/本地 AI/图片翻译/插件宿主/
+// 版本更新检测后的存量设置自愈。期望值由行为要求推导，禁止抄录实现。
 const originalClient = process.env.REACT_APP_CLIENT;
 process.env.REACT_APP_CLIENT = "web";
 afterAll(() => {
@@ -25,7 +25,7 @@ const buildLegacySetting = () => ({
   providerPlugins: {},
 });
 
-describe("migrateRemovedFeatureSettings (C1)", () => {
+describe("migrateRemovedFeatureSettings", () => {
   test("exports a migration function", () => {
     expect(typeof migrateRemovedFeatureSettings).toBe("function");
   });

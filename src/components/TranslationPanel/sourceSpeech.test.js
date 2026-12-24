@@ -18,7 +18,7 @@ jest.mock("../../libs/speech", () => ({
 jest.mock("../../hooks/Audio", () => ({ useAudio: jest.fn() }));
 jest.mock("query-string", () => ({ stringify: jest.fn() }));
 // useTextareaGripStyle 静态 import ./Setting；Setting→sync→webdav(ESM) 会被 jest
-// 解析崩。最小 mock ./Setting 斩断链（与 interactions.test.js:27-33 同法）。
+// 解析崩。最小 mock ./Setting 斩断链（与 interactions.test.js 同法）。
 jest.mock("../../hooks/Setting", () => ({
   useSetting: () => ({ setting: {} }),
 }));

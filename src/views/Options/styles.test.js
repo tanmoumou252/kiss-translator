@@ -614,7 +614,7 @@ describe("settings select entry typography", () => {
 
 describe("style card and template item state layers", () => {
   test("gives both state-layer opacity transitions a non-zero duration", () => {
-    // --kt-spring 是纯缓动曲线（m3.js:185 无时长分量），transition 简写缺
+    // --kt-spring 是纯缓动曲线（m3.js 无时长分量），transition 简写缺
     // duration 时长为 0s，hover/active 的 opacity 0→.08/.12 会直接跳变。
     // 两处 state-layer ::before 均须带 .15s（与同卡 border-color .15s 同口径）。
     for (const selector of [

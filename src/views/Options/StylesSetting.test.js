@@ -4516,7 +4516,7 @@ describe("StylesSetting template select modal", () => {
       });
       await flushMicrotasks();
       // 阶段二（写确认后、退出过渡未走完）：选项仍挂在 DOM 且可点，
-      // 必须由 !templateModalOpen 腿（StylesSetting.js:1006）拦住——
+      // 必须由 !templateModalOpen 腿（StylesSetting.js）拦住——
       // 与阶段一是两条不同判据，缺一腿即失守。
       expect(document.body.contains(firstItem)).toBe(true);
       act(() => {
@@ -5269,7 +5269,7 @@ describe("StylesSetting textarea grip section", () => {
     expect(values).toEqual([...TEXTAREA_GRIP_STYLE_KEYS]);
     // 派生式护栏：本套件 useI18n mock 直返键名，label 必须逐项等于
     // grip_style_<value 归一>（replace(/-/g,"_")），派生式被改坏即红；
-    // 键的七语言/RU 完整性由 src/config/i18n.test.js:5-14/:26-39 守护。
+    // 键的七语言/RU 完整性由 src/config/i18n.test.js 守护。
     const derivedKeys = TEXTAREA_GRIP_STYLE_KEYS.map(
       (key) => `grip_style_${key.replace(/-/g, "_")}`
     );
@@ -5346,7 +5346,7 @@ describe("StylesSetting icon style row", () => {
     expect(row).not.toBeNull();
     expect(row.className).toContain("kt-settings-row--inline");
     // 控制区 Box 带 icon-style-control 类，命中
-    // .kt-settings-row--inline .icon-style-control（Options/styles.js:19）。
+    // .kt-settings-row--inline .icon-style-control（Options/styles.js）。
     const control = row.querySelector(".kt-settings-row__control");
     expect(control).not.toBeNull();
     expect(control.querySelector(".icon-style-control")).not.toBeNull();
@@ -5671,7 +5671,7 @@ describe("StylesSetting hue slider forced-colors rail fallback", () => {
     // visibility:hidden——MUI 默认 rail 的 currentColor 在该域本可自然
     // 可见，被渐变覆盖后轨道不可辨。补系统色兜底（CanvasText：中性轨道
     // 语义，与 m3.js forcedColorsFocusRing 同色源；Highlight 属选中语义）。
-    // opacity 须显式归一：MUI rail 基础样式自带 opacity: 0.38（Slider.js:144），
+    // opacity 须显式归一：MUI rail 基础样式自带 opacity: 0.38（Slider.js），
     // 该域不接管 opacity，38% alpha 下对比跌破非文本 3:1。
     const sx = buildHueSliderSx("#90b2ba 0%, #a590ba 100%");
     const forcedBlock = sx["@media (forced-colors: active)"];

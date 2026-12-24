@@ -38,7 +38,7 @@ const mount = () => {
   return { container, root };
 };
 
-// react-scripts jest resetMocks:true（createJestConfig.js:68）：每个用例前
+// react-scripts jest resetMocks:true（createJestConfig.js）：每个用例前
 // mock 实现被清零，须逐用例重武装，done 路径才可达。
 beforeEach(() => {
   tryClearCaches.mockResolvedValue(true);

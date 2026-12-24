@@ -78,7 +78,7 @@ export const POPUP_TEXT_STYLES = String.raw`
 .kt-popup-text-service-option.MuiMenuItem-root { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 0 16px; color: var(--kt-on); font-size: 13px; font-weight: 600; }
 .kt-popup-text-service-menu .MuiMenuItem-root::before { content: none; }
 .kt-popup-text-service-option > span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* 自绘勾选盒退役：两态勾选形状改由图标分发器字形（components/MenuCheckGlyph）提供。 */
+/* 自绘勾选盒已移除：两态勾选形状改由图标分发器字形（components/MenuCheckGlyph）提供。 */
 .kt-popup-text-language:focus-visible,
 .kt-popup-text-icon-button:focus-visible,
 .kt-popup-text-swap:focus-visible,

@@ -448,7 +448,7 @@ describe("draft persistence debounce", () => {
     document.body.innerHTML = "";
   });
 
-  test("C2 Red：settle 前零落盘，settle 后 trailing 恰好一次写入最终值", async () => {
+  test("settle 前零落盘，settle 后 trailing 恰好一次写入最终值", async () => {
     const setItemSpy = jest.spyOn(Storage.prototype, "setItem");
     const termsCalls = () =>
       setItemSpy.mock.calls.filter(([key]) => key === TERMS_KEY);
@@ -480,7 +480,7 @@ describe("draft persistence debounce", () => {
     act(() => root.unmount());
   });
 
-  test("C2 回归锁定：unmount 同步 flush 最终值且 cancel 未决防抖（无幽灵写盘）", async () => {
+  test("回归锁定：unmount 同步 flush 最终值且 cancel 未决防抖（无幽灵写盘）", async () => {
     const setItemSpy = jest.spyOn(Storage.prototype, "setItem");
     const termsCalls = () =>
       setItemSpy.mock.calls.filter(([key]) => key === TERMS_KEY);
@@ -539,7 +539,7 @@ describe("draft multi-tab race and unload flush (M3/B1)", () => {
     document.body.innerHTML = "";
   });
 
-  test("M3：pagehide/beforeunload 时三键同步 flush（含此前不持久化的 seed）", async () => {
+  test("pagehide/beforeunload 时三键同步 flush（含此前不持久化的 seed）", async () => {
     const { host, root } = mountView();
     await openTermsTab(host);
 
@@ -569,7 +569,7 @@ describe("draft multi-tab race and unload flush (M3/B1)", () => {
     act(() => root.unmount());
   });
 
-  test("M3：seed 持久化跨卸载/重挂载恢复", async () => {
+  test("seed 持久化跨卸载/重挂载恢复", async () => {
     const { host, root } = mountView();
     await openTermsTab(host);
     act(() => {
@@ -583,7 +583,7 @@ describe("draft multi-tab race and unload flush (M3/B1)", () => {
     act(() => root2.unmount());
   });
 
-  test("B1①：storage 事件把另一 Tab 的草稿更新同步进本地状态", async () => {
+  test("storage 事件把另一 Tab 的草稿更新同步进本地状态", async () => {
     window.localStorage.setItem(TERMS_KEY, "A");
     const { host, root } = mountView();
     await openTermsTab(host);
@@ -604,7 +604,7 @@ describe("draft multi-tab race and unload flush (M3/B1)", () => {
     expect(window.localStorage.getItem(TERMS_KEY)).toBe("B");
   });
 
-  test("B1②：另一 Tab 在感知之后又改写时，卸载写回不覆盖其新值", async () => {
+  test("另一 Tab 在感知之后又改写时，卸载写回不覆盖其新值", async () => {
     window.localStorage.setItem(TERMS_KEY, "A");
     const { host, root } = mountView();
     await openTermsTab(host);
@@ -623,7 +623,7 @@ describe("draft multi-tab race and unload flush (M3/B1)", () => {
     expect(window.localStorage.getItem(TERMS_KEY)).toBe("C");
   });
 
-  test("B1③：storage 事件即时同步 refs，pagehide 不回写过期 ref 旧值", async () => {
+  test("storage 事件即时同步 refs，pagehide 不回写过期 ref 旧值", async () => {
     window.localStorage.setItem(TERMS_KEY, "A");
     const { host, root } = mountView();
     await openTermsTab(host);
@@ -648,7 +648,7 @@ describe("draft multi-tab race and unload flush (M3/B1)", () => {
     act(() => root.unmount());
   });
 
-  test("B1④：非空远端术语草稿到达时置 termDraftTouched（空值不清 touched）", async () => {
+  test("非空远端术语草稿到达时置 termDraftTouched（空值不清 touched）", async () => {
     // 空草稿初始态挂载（termDraftTouched 初始为 false），随后远端非空草稿
     // 经 storage 广播到达。
     window.localStorage.removeItem(TERMS_KEY);
@@ -701,7 +701,7 @@ describe("draft multi-tab race and unload flush (M3/B1)", () => {
     act(() => fourth.root.unmount());
   });
 
-  test("B1⑤：远端删除草稿后 pagehide 兜底不重建空键", async () => {
+  test("远端删除草稿后 pagehide 兜底不重建空键", async () => {
     window.localStorage.setItem(TERMS_KEY, "A");
     const { host, root } = mountView();
     await openTermsTab(host);
@@ -719,7 +719,7 @@ describe("draft multi-tab race and unload flush (M3/B1)", () => {
     act(() => root.unmount());
   });
 
-  test("B1⑥：localStorage.clear() 广播（event.key 为 null）同步清空三键草稿且不重建键", async () => {
+  test("localStorage.clear() 广播（event.key 为 null）同步清空三键草稿且不重建键", async () => {
     window.localStorage.setItem(TERMS_KEY, "A");
     window.localStorage.setItem(AI_TERMS_KEY, "B");
     window.localStorage.setItem(SEED_KEY, "3");
@@ -740,7 +740,7 @@ describe("draft multi-tab race and unload flush (M3/B1)", () => {
     act(() => root.unmount());
   });
 
-  test("B1⑦：另一 Tab 的 sessionStorage.clear() 广播（storageArea 指向 sessionStorage）不清空本地草稿", async () => {
+  test("另一 Tab 的 sessionStorage.clear() 广播（storageArea 指向 sessionStorage）不清空本地草稿", async () => {
     window.localStorage.setItem(TERMS_KEY, "A");
     window.localStorage.setItem(AI_TERMS_KEY, "B");
     window.localStorage.setItem(SEED_KEY, "3");
@@ -771,7 +771,7 @@ describe("draft multi-tab race and unload flush (M3/B1)", () => {
     expect(window.localStorage.getItem(SEED_KEY)).toBe("3");
   });
 
-  test("B1⑧：另一 Tab 的 sessionStorage 写入广播（storageArea 指向 sessionStorage）不覆盖本地草稿", async () => {
+  test("另一 Tab 的 sessionStorage 写入广播（storageArea 指向 sessionStorage）不覆盖本地草稿", async () => {
     window.localStorage.setItem(TERMS_KEY, "local");
     const { host, root } = mountView();
     await openTermsTab(host);
@@ -797,7 +797,7 @@ describe("draft multi-tab race and unload flush (M3/B1)", () => {
     window.sessionStorage.removeItem(TERMS_KEY);
   });
 
-  test("B1⑨：localStorage 真实广播（storageArea 恰为 window.localStorage）仍正常同步（防误伤回归锁）", async () => {
+  test("localStorage 真实广播（storageArea 恰为 window.localStorage）仍正常同步（防误伤回归锁）", async () => {
     window.localStorage.setItem(TERMS_KEY, "A");
     const { host, root } = mountView();
     await openTermsTab(host);

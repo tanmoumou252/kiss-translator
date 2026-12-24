@@ -89,8 +89,8 @@ test("adopts the renderInput slot provided through baseSlot", async () => {
   expect(renderInput).toHaveBeenCalled();
   expect(container.querySelector('[aria-label="custom-slot"]')).toBeTruthy();
   // 契约：自定义输入槽必须把 MUI 的 params 整串交给输入组件。MUI 把
-  // setAnchorEl 塞进 params.InputProps.ref（Autocomplete.js:615-616），且仅在
-  // anchorEl 为真时渲染 Popper（Autocomplete.js:652）——裸 <input> 丢 ref 后
+  // setAnchorEl 塞进 params.InputProps.ref（Autocomplete.js），且仅在
+  // anchorEl 为真时渲染 Popper（Autocomplete.js）——裸 <input> 丢 ref 后
   // 弹层根本不出现，故"能定位并打开"是本用例的硬断言而非可选项。
   expect(container.querySelector(".MuiInputBase-root")).not.toBeNull();
   const input = container.querySelector('input[role="combobox"]');
@@ -827,7 +827,7 @@ test("popper cache follows the landing point across a shadow→document switch",
 test("merges caller popper sx with the top-layer zIndex instead of overwriting it", async () => {
   // 契约：调用方 slotProps.popper.sx 的键必须保留；冲突键 zIndex 以本组件
   // 顶层声明为准（挂根后弹层须显式顶层 zIndex）。Oracle 不得用 width——
-  // MUI 上游对 Popper 施加内联 style.width（Autocomplete.js:652-656，
+  // MUI 上游对 Popper 施加内联 style.width（Autocomplete.js，
   // 取 anchorEl.clientWidth），内联恒压 sx，与合并契约无关。
   await act(async () => {
     root.render(

@@ -112,7 +112,7 @@ describe("test-term-replace CLI", () => {
     expect(stdout).toContain("没有有效术语");
   }, 60000);
 
-  // hasErrors 三方行为契约（计划 v4 节明文化）：
+  // hasErrors 三方行为契约：
   // 预览层（Playground/CLI）在存在致命诊断时不出"通过"摘要、不生成用例，
   // 但必须列出仍可应用的合法术语；生产 Translator 不受影响照常应用合法术语。
   // 判定统一复用 terms.js 导出的 FATAL_DIAGNOSTIC_TYPES，不得各自硬编码清单。

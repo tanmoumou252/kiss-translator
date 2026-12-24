@@ -40,7 +40,7 @@ export function useStyleList() {
   // 传所选内置 compact 代码），新卡片 unshift 置顶（新卡在最上）；返回
   // { styleSlug, promise }——slug 供互斥单开的自动展开定位（同步计算，
   // 不依赖 updateSetting 回调时序），promise 透传存储写结果供调用方在
-  // 落库确认后再收口创建流程（失败保留创建入口重试）。styleName 保持
+  // 落库确认后再结束创建流程（失败保留创建入口重试）。styleName 保持
   // Style_xxxxxxxx 自动生成逻辑不动。DEFAULT_CUSTOM_STYLES 仅作结构形状
   // 来源，不再预填其默认代码（预填职责移交模板选择模态）。
   const addStyle = useCallback(
@@ -65,7 +65,7 @@ export function useStyleList() {
   );
 
   // 删除特定的自定义 CSS 样式项：透传 updateSetting 的 Promise，调用方
-  // 据写结果收口本地草稿清理（失败回滚后卡片复现、草稿保留）
+  // 据写结果结束本地草稿清理（失败回滚后卡片复现、草稿保留）
   const deleteStyle = useCallback(
     (styleSlug) => {
       return updateSetting((prev) => ({

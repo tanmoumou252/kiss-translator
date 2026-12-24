@@ -179,9 +179,9 @@ function parseClaudeResponse(
   // 2. 网关现实：Claude 模型价格昂贵且平台随意封号，实际拿来翻译的机会很少；
   //    现实中这个 /messages 接口多由第三方开源网关模拟 Claude Message 协议提供，
   //    并不能真实代表 Anthropic 原装 Claude 的体验，响应形态更需要宽容。
-  // 3. 历史教训：本行旧写法是 res?.content?.text —— 块数组没有 .text 属性，
+  // 3. 块数组没有 .text 属性，
   //    于是开启「智能上下文」时写进历史的 assistant 条目全是空壳 {role:"assistant"}，
-  //    上下文功能对 Claude 实际失效。2026-08 由用户抓包发现并修复。
+  //    上下文功能对 Claude 实际失效。
   // 取全部文本块拼接而非只取 [0]：历史上下文应完整保留模型输出，
   // 与下方解析译文只取首块（最小变更）是两种用途。
   // 是否写入历史由 addPair 的统一守卫裁决：role 缺失或无可用文本的响应

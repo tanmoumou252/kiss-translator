@@ -186,7 +186,7 @@ test("scopes the resolved Material 3 palette to its root", () => {
     backgroundColor: accent.secondaryContainer,
     color: accent.onSecondaryContainer,
   });
-  // 勾槽 ::before 整体退役，基槽不再绘制勾号。
+  // 勾槽 ::before 整体移除，基槽不再绘制勾号。
   expect(menuItemRoot["&.Mui-selected::before"]).toBeUndefined();
   // hover/selected:hover 均为 State Layer 叠色（hover 档 8%）：选中项 hover
   // 在 secondaryContainer 底色上合成 8% State Layer（底色不丢，不整段替换）；
@@ -204,7 +204,7 @@ test("scopes the resolved Material 3 palette to its root", () => {
   // （不依赖容器 padding 余量，任何内缩形态下行为稳定），底色保留 State Layer 12% 叠色。
   // 通用键盘反馈键降档为单 & 形态（特异度 (0,3,0)）：selected 行
   // (0,4,0) 的 secondaryContainer 底按特异度胜出，不被同源序的 12% 叠色
-  // 平局压过（与源码顺序无关）；负向锁禁止 && 双写键回归。
+  // 平局压过（与源码顺序无关）；禁止 && 双写键回归。
   expect(
     menuItemRoot['&:focus-visible:not([data-kt-focus-silent="true"])']
   ).toEqual({
@@ -328,7 +328,7 @@ test("scopes the resolved Material 3 palette to its root", () => {
     borderRadius: 4,
   });
   // Menu 列表内缩已随字幕度量域（.kt-subtitle-menus）移除：弹窗系 paper
-  // 自管几何，styleOverrides 不得再出现 list 内缩键（负向锁）。
+  // 自管几何，styleOverrides 不得再出现 list 内缩键。
   expect(capturedTheme.components.MuiMenu.styleOverrides.list).toBeUndefined();
   const iconButtonRoot =
     capturedTheme.components.MuiIconButton.styleOverrides.root;

@@ -17,8 +17,8 @@ import useDropdownDismiss from "./useDropdownDismiss";
 // 选中 secc 底＋onsecc 文字（去 pri 竖条），hover/focus 走 currentColor 8% 瞬时层，行圆角 8px；
 // 组件级注入覆盖本仓全部调用方（ReusableAutocomplete 与裸 MUI Autocomplete 面）。
 // 状态规则一律挂 MUI 自有 listbox/option 类，使默认渲染与 baseSlot/rest 自定义渲染
-// 共用同一真源（盘面事实：Autocomplete.js:591-592 给 renderOption 的 props 注入
-// classes.option；useAutocomplete.js:280-305 再以 classList 命令式给高亮项加/摘
+// 共用同一真源（盘面事实：MUI Autocomplete 给 renderOption 的 props 注入
+// classes.option；useAutocomplete 再以 classList 命令式给高亮项加/摘
 // Mui-focused，键盘高亮另加 Mui-focusVisible）。注入体挂 head 即全文档生效，故整组
 // 规则限定在专属弹层类下——裸 ul.MuiAutocomplete 会连带染宿主页面自有的 Autocomplete；
 // 限定后特异度 (0,4,1)/(0,5,1)，严格高于 MUI v5 同键规则且不依赖注入体与 emotion
@@ -366,7 +366,7 @@ function ReusableAutocompleteInner(
           container: () => {
             const callerContainer = slotProps.popper?.container;
             // 调用方函数先无参调用取结果；结果为空（锚点未就绪等）回退
-            // 默认回退链，非函数真值（节点）直接尊重——优先级与 P2 一致。
+            // 默认回退链，非函数真值（节点）直接尊重——优先级与二级回退链一致。
             if (typeof callerContainer === "function") {
               return (
                 callerContainer() ?? resolvePopperContainer(rootRef.current)

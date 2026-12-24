@@ -365,10 +365,10 @@ describe.each([false, true, "fullscreen"])(
     };
 
     // 指针形态的打开也必须把静默标记交给焦点落点自身：现状焦点由 MUI 裸
-    // .focus() 写入（MenuList.js:216-225），不经 scriptFocus()；面板内 focusin
-    // 还被重定向到宿主 → 项上无标记 → m3.js:499/500-507 全数失配。
+    // .focus() 写入（MenuList），不经 scriptFocus()；面板内 focusin
+    // 还被重定向到宿主 → 项上无标记 → m3 的焦点静默选择器全数失配。
     // 前置复位为指针模态：模态是模块级状态且不随 uninstall 重置（
-    // focusModality.js:43-47,96-106），同套件内先跑的 ArrowDown 用例会把它
+    // focusModality），同套件内先跑的 ArrowDown 用例会把它
     // 粘滞成键盘态，不复位就测不到本契约。
     test("pointer-open handoff marks the focused option itself, not the host", async () => {
       notePointerInteraction();
