@@ -34,31 +34,47 @@ export function mergeSelectors(defaultStr, userStr) {
     return defaultStr;
   }
 
-  // Keep invalid legacy input intact for the existing runtime error handling.
-  // Never silently change attribute values or nested selector arguments.
   let defaultList, userList;
   try {
     defaultList = splitSelectorList(defaultStr);
     userList = splitSelectorList(userStr);
   } catch (err) {
     logger.child("rules").warn("invalid selector list", err);
-    return userStr;
+    return defaultStr;
   }
+  // 逐项过滤非法段：畸形输入不再原样进入合并结果；
+  // 合法段（含带逗号的属性值、转义与嵌套 :is() 参数）保持原样不变。
+  const validList = userList.filter((item) => {
+    const body = item.replace(/^[+-]\s*/, "");
+    if (!body) return false;
+    // Service worker 等无 DOM 环境不存在 document（裸标识符引用即抛
+    // ReferenceError，可选链不拦截未声明标识符）；此处跳过语义探针，
+    // 语法有效性已由 splitSelectorList 保证，语义校验由使用侧承担。
+    if (typeof document === "undefined") return true;
+    try {
+      const probe = document.documentElement ?? document.createElement("div");
+      probe.matches(body);
+      return true;
+    } catch (err) {
+      logger.child("rules").warn("invalid selector segment", body, err);
+      return false;
+    }
+  });
 
   // 判断是否属于追加/删除的补丁（Patch）模式（即列表中包含任意一个带 "+" 或 "-" 的项）
-  const isPatchMode = userList.some(
+  const isPatchMode = validList.some(
     (s) => s.startsWith("+") || s.startsWith("-")
   );
 
-  // 纯覆盖模式：直接去重并返回用户的选择器
+  // 纯覆盖模式：直接去重并返回合法的用户选择器
   if (!isPatchMode) {
-    return [...new Set(userList)].join(", ");
+    return [...new Set(validList)].join(", ");
   }
 
   // 补丁差分模式
   let finalSet = new Set(defaultList);
   let currentMode = "add"; // 默认修饰动作为“添加”
-  userList.forEach((item) => {
+  validList.forEach((item) => {
     let selector = item;
 
     if (item.startsWith("+")) {

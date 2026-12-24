@@ -3,8 +3,10 @@ import {
   deriveRuleContext,
   matchesRulePattern,
   matchRule,
+  mergeSelectors,
   saveRule,
 } from "./rules";
+import { kissLog } from "./log";
 import { getDisabledSubRules, getRulesWithDefault, saveEdit } from "./storage";
 import { loadOrFetchSubRules } from "./subRules";
 import { BUILTIN_RULES, GLOBLA_RULE } from "../config/rules";
@@ -663,4 +665,41 @@ describe("rules terms integration（规则链路：原始规则 → 合并 → T
     const inner = document.querySelector(`.${Translator.KISS_CLASS.inner}`);
     expect(inner.textContent).toBe("接口 only");
   });
+});
+
+describe("mergeSelectors invalid input isolation", () => {
+  beforeEach(() => {
+    kissLog.mockClear();
+  });
+
+  test("isolates a malformed overwrite segment instead of passing it through", () => {
+    const result = mergeSelectors("p", "[");
+    // 非法串不得原样进入合并结果。
+    expect(result).not.toContain("[");
+    // 单次调用至多一条诊断。
+    expect(kissLog.mock.calls.length).toBeLessThanOrEqual(1);
+  });
+
+  test("falls back to the default list when the mixed patch string cannot be parsed", () => {
+    const result = mergeSelectors("p", "+.ok, -[");
+    // 整串不可解析 → 保守回退默认列表；非法串不得进入合并结果。
+    expect(result).toBe("p");
+    expect(kissLog.mock.calls.length).toBeLessThanOrEqual(1);
+  });
+
+  test("keeps all legal patch segments in diff mode", () => {
+    expect(mergeSelectors("p", "+.ok, .fine, -p")).toBe(".ok, .fine");
+    expect(kissLog).not.toHaveBeenCalled();
+  });
+
+  test.each([
+    ['[data-x="a,b"]', '[data-x="a,b"]'],
+    [":is(.a, .b)", ":is(.a, .b)"],
+  ])(
+    "passes legal comma-containing selectors through unchanged: %s",
+    (input, expected) => {
+      expect(mergeSelectors("p", input)).toBe(expected);
+      expect(kissLog).not.toHaveBeenCalled();
+    }
+  );
 });
