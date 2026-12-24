@@ -22,8 +22,6 @@ const prompts = [
   { slug: "single", name: "Single", category: "user prompt" },
   { slug: "batch", name: "Batch", category: "batch system prompt" },
   ...[
-    "subtitle prompt",
-    "summary prompt",
     "dictionary prompt",
     "vlm prompt",
     "unknown",

@@ -87,7 +87,6 @@ test.each(["import", "clear"])(
       setting: {
         transApis: [],
         prompts: [],
-        subtitleSetting: {},
         tranboxSetting: {},
       },
     });
@@ -138,7 +137,6 @@ test.each([false, true])(
           },
         ],
         prompts: [],
-        subtitleSetting: {},
         tranboxSetting: {
           enDict: "Bing",
           enSug: "-",
@@ -206,7 +204,6 @@ test("shows saved source details, keeps unsafe URLs unlinked, and supports old e
     setting: {
       transApis: [],
       prompts: [],
-      subtitleSetting: {},
       tranboxSetting: { enDict: "-", enSug: "-", aiDictApiSlug: "-" },
     },
   });

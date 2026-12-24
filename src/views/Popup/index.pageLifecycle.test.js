@@ -34,7 +34,6 @@ const mockSetting = {
   autoTranslateClipboard: false,
   transApis: [{ apiSlug: "google", apiName: "Google", apiType: "Google" }],
   prompts: [],
-  subtitleSetting: {},
   tranboxSetting: {
     transOpen: true,
     apiSlugs: ["google"],

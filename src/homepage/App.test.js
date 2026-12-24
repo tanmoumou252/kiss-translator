@@ -70,7 +70,7 @@ describe("homepage video showcase", () => {
     act(() => root.render(<Homepage />));
 
     expect(container.textContent).toContain("KISS Translator");
-    expect(container.querySelector("#install-matrix")).not.toBeNull();
+    expect(container.querySelector("iframe")).not.toBeNull();
   });
 
   test("public/404.html executes inline script and corrects links under custom domain and subpath deployments", () => {

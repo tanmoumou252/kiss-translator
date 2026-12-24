@@ -1,11 +1,8 @@
 // 焦点环治理闸·模态接线层：M3Theme 根须安装焦点模态，FilledInput 的
 // focused 基线与两种抑制半闸（指针静默 / aria-expanded 展开态）在场且
-// 保底色；多选去染色双闸须真实命中行载体并保持闸序。FileTranslate 域
-// 的模态接线闸随文件翻译域整体删除移除。
-// 本闸断言的实现在焦点模态提交中兑现，晚于基座规则闸。
+// 保底色；多选去染色双闸须真实命中行载体并保持闸序。
 import { readFileSync } from "fs";
 import path from "path";
-import { FOCUS_SILENT_CSS, M3_GLOBAL_CSS } from "./m3";
 
 const SRC = path.resolve(__dirname, "..");
 

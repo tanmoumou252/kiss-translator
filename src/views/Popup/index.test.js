@@ -110,7 +110,6 @@ const setting = {
   transApis: [],
   langDetector: "-",
   prompts: [],
-  subtitleSetting: {},
   translateVariants: true,
 };
 

@@ -67,7 +67,7 @@ describe("pooled stream lifecycle", () => {
     expect(requestStream).toHaveBeenCalledTimes(1);
   });
 
-  test.each(["data", "stream", "local-ai"])(
+  test.each(["data", "stream"])(
     "cancels queued %s work without clearing other requests",
     async (kind) => {
       const controller = new AbortController();
@@ -75,11 +75,7 @@ describe("pooled stream lifecycle", () => {
       const pending =
         kind === "stream"
           ? fetchStream("https://example.test", {}, options).next()
-          : fetchData(
-              kind === "local-ai" ? "local-ai://chat" : "https://example.test",
-              {},
-              options
-            );
+          : fetchData("https://example.test", {}, options);
       const cancelled = expect(pending).rejects.toMatchObject({
         name: "AbortError",
       });

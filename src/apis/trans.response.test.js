@@ -1,5 +1,3 @@
-// 由 trans.localai.test.js 迁出的保留网络断言（步骤 7）：OpenAI 兼容协议
-// 的不完整/完整响应解析与历史配对行为。本地 AI 用例随删除面消失。
 import { parseTransRes } from "./trans";
 import {
   OPT_TRANS_EPHONEAI,

@@ -17,8 +17,6 @@ jest.mock("../apis", () => ({ apiTranslate: jest.fn() }));
 jest.mock("../apis/trans", () => ({
   handleNativeTranslate: jest.fn(),
   handleNativeDict: jest.fn(async () => "definition"),
-  handleNativeSummarize: jest.fn(async () => "summary"),
-  handleNativeSubtitle: jest.fn(async () => []),
 }));
 beforeEach(() =>
   handleTranslate.mockImplementation(async function* () {

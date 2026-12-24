@@ -22,7 +22,6 @@ jest.mock("../libs/docInfo", () => ({ getDocInfo: () => ({}) }));
 jest.mock("../libs/stream", () => ({
   parseStreamingSegments: jest.fn(),
   createStreamingJsonParser: jest.fn(),
-  createStreamingSubtitleParser: jest.fn(),
   createRealtimeStreamParser: jest.fn(),
   detectStreamFormat: jest.fn(),
   getStreamDelta: jest.fn(),

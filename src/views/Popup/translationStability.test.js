@@ -78,7 +78,6 @@ const baseSetting = {
       userPrompt: "{{text}}",
     },
   ],
-  subtitleSetting: {},
   translateVariants: true,
 };
 

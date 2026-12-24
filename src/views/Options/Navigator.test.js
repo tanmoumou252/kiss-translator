@@ -243,9 +243,6 @@ test("groups concrete Chinese settings below their navigation category and links
   );
   search("  ");
   expect(container.querySelectorAll(".kt-options-nav__link")).toHaveLength(13);
-  expect(
-    container.querySelectorAll('.kt-options-nav__link[href="/image-translate"]')
-  ).toHaveLength(0);
   expect(container.querySelectorAll(".kt-options-nav__setting")).toHaveLength(
     0
   );
@@ -299,9 +296,6 @@ test("shows clear while text is present, including after blur, and clears its ta
   act(() => clear.click());
   expect(input.value).toBe("");
   expect(container.querySelectorAll(".kt-options-nav__link")).toHaveLength(13);
-  expect(
-    container.querySelectorAll('.kt-options-nav__link[href="/image-translate"]')
-  ).toHaveLength(0);
   expect(container.querySelectorAll(".kt-options-nav__setting")).toHaveLength(
     0
   );
